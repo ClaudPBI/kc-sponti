@@ -290,11 +290,19 @@ function addLate(st,p){if(!st.plan)return 0;const ks=Object.keys(st.plan).map(Nu
 function freeSeat(st,test){if(!st.plan)return"";
   const ks=Object.keys(st.plan).map(Number).sort((a,b)=>a-b),k=ks.find(x=>test(st.plan[x]));if(k===undefined)return"";
   const last=ks[ks.length-1];delete st.plan[k];
-  if(last!==k){st.plan[k]=st.plan[last];delete st.plan[last];return st.plan[k].name+" rückt von Platz "+last+" auf Platz "+k}
-  if(!Object.keys(st.plan).length)st.plan=null;return""}
+  if(last===k){if(!Object.keys(st.plan).length)st.plan=null;return""}
+  /* Platz 1 nie an einen Gast: dann rückt das hinterste Mitglied nach */
+  let from=last;
+  if(k===1&&st.plan[last].guest){const mem=ks.filter(x=>x!==1&&!st.plan[x].guest);if(mem.length)from=mem[mem.length-1]}
+  st.plan[k]=st.plan[from];delete st.plan[from];let msg=st.plan[k].name+" rückt von Platz "+from+" auf Platz "+k;
+  if(from!==last){st.plan[from]=st.plan[last];delete st.plan[last];msg+=", "+st.plan[from].name+" von Platz "+last+" auf Platz "+from}
+  return msg}
 function drawPlan(st){
   const people=st.present.map(id=>({id,name:(st.members.find(m=>m.id===id)||{}).name||"?",guest:false})).concat(st.guests.map(g=>({id:g.id,name:g.name,guest:true})));
   for(let i=people.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[people[i],people[j]]=[people[j],people[i]]}
+  /* Platz 1 (Strafen) bekommt immer ein Mitglied, nie ein Gast */
+  if(people.length&&people[0].guest){const ms=people.map((p,i)=>i).filter(i=>!people[i].guest);
+    if(ms.length){const j=ms[Math.floor(Math.random()*ms.length)];[people[0],people[j]]=[people[j],people[0]]}}
   const plan={};people.forEach((p,i)=>plan[i+1]=p);
   if(st.plan)st.redraws++;st.plan=plan;st.drawnAt=time();return people.length}
 
