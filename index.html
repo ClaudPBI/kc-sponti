@@ -470,7 +470,7 @@ function openFine(gi,ii){
   $("fineQty").style.display=fineSel.aaw||!it[1]?"none":"flex";
   $("fineAll").style.display=fineSel.aaw?"none":"inline-flex";$("fineAll").textContent="Abwesende Mitglieder zeigen";
   if(fineSel.aaw)$("fQ").textContent="Wer hat geworfen?";
-  if(fineSel.need)$("fQ").textContent="Welche "+fineSel.need+" Kegler? (genau "+fineSel.need+" auswählen)";
+  if(fineSel.need)$("fQ").textContent="Welche Kegler waren auf der Bahn? (mindestens "+fineSel.need+")";
   renderPick();$("fineOv").classList.add("on");
 }
 function renderPick(){
@@ -481,7 +481,6 @@ $("finePick").addEventListener("click",e=>{const b=e.target.closest("[data-pk]")
   $("fErr").textContent="";
   if(fineSel.aaw){fineSel.pick=new Set([id])}
   else if(fineSel.pick.has(id))fineSel.pick.delete(id);
-  else if(fineSel.need&&fineSel.pick.size>=fineSel.need){$("fErr").textContent="Es sind schon "+fineSel.need+" ausgewählt. Erst einen abwählen.";return}
   else fineSel.pick.add(id);
   renderPick()});
 $("fineAll").onclick=()=>{fineSel.all=!fineSel.all;$("fineAll").textContent=fineSel.all?"Nur Anwesende zeigen":"Abwesende Mitglieder zeigen";renderPick()};
@@ -490,7 +489,7 @@ $("fPlus").onclick=()=>{fineSel.n=Math.min(20,fineSel.n+1);$("fN").textContent=f
 $("fNo").onclick=()=>$("fineOv").classList.remove("on");
 $("fineForm").onsubmit=e=>{e.preventDefault();
   if(!fineSel.pick.size){$("fErr").textContent=fineSel.aaw?"Wähle den Werfer.":"Wähle mindestens eine Person.";return}
-  if(fineSel.need&&fineSel.pick.size!==fineSel.need){$("fErr").textContent="Bitte genau "+fineSel.need+" Kegler auswählen.";return}
+  if(fineSel.need&&fineSel.pick.size<fineSel.need){$("fErr").textContent="Mindestens "+fineSel.need+" Kegler auswählen, sonst gibt es keine Strafe.";return}
   if(!canFine()){$("fErr").textContent="Nur Platz 1 kann Strafen eintragen.";return}
   const sel=fineSel,all=people(true),nameOf=id=>(all.find(p=>p.id===id)||{}).name||"?",gid=uid(),t=time(),by=(byId(myId())||{}).name||"";
   let targets,w="";
