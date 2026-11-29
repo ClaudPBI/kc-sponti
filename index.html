@@ -183,16 +183,27 @@ const total=()=>S.present.length+S.guests.length;
 
 /* ---------- Speicher: Demo (lokal) oder Firebase (gemeinsam) ---------- */
 function setStatus(t,ok){const e=$("status");e.textContent=t;e.style.color=ok===false?"var(--red-ink)":""}
+const clone=o=>JSON.parse(JSON.stringify(o));
+let pending=0,server=null;
 async function act(fn){
   if(!remote){const r=fn(S);S.updated=Date.now();ls.set(KEY,JSON.stringify(S));render();return r}
-  const {runTransaction}=remote.fs;
-  return runTransaction(remote.db,async tx=>{
-    const snap=await tx.get(remote.ref);
-    if(!snap.exists())throw new Error("nocode");
-    const st=norm(snap.data());const r=fn(st);st.updated=Date.now();
-    tx.set(remote.ref,{present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
+  /* sofort anzeigen, dann im Hintergrund speichern */
+  const opt=clone(S);fn(opt);opt.updated=Date.now();S=opt;render();pending++;
+  const {runTransaction}=remote.fs;let done=null;
+  try{
+    const r=await runTransaction(remote.db,async tx=>{
+      const snap=await tx.get(remote.ref);
+      if(!snap.exists())throw new Error("nocode");
+      const st=norm(snap.data());const r=fn(st);st.updated=Date.now();
+      tx.set(remote.ref,{present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
+      done=st;return r;
+    });
+    pending--;if(done&&(!server||done.updated>=server.updated))server=done;
+    if(!pending){S=clone(server||done);render()}
     return r;
-  }).catch(e=>{setStatus(e.message==="nocode"?"Vereins-Code ungültig. Bitte neu eingeben.":"Speichern fehlgeschlagen. Bitte Internet prüfen und nochmal tippen.",false);if(e.message==="nocode")askCode();throw e});
+  }catch(e){
+    pending--;if(!pending&&server){S=clone(server);render()}
+    setStatus(e.message==="nocode"?"Vereins-Code ungültig. Bitte neu eingeben.":"Speichern fehlgeschlagen. Bitte Internet prüfen und nochmal tippen.",false);if(e.message==="nocode")askCode();throw e}
 }
 async function connect(code){
   setStatus("Verbinde …");
@@ -202,7 +213,7 @@ async function connect(code){
     const first=await fs.getDoc(ref);
     if(!first.exists()){ls.set("kc-code",null);setStatus("Dieser Vereins-Code ist nicht bekannt.",false);askCode("Der Code stimmt nicht. Bitte nochmal eingeben.");return}
     remote={fs,db,ref};ls.set("kc-code",code);
-    fs.onSnapshot(ref,s=>{if(s.exists()){S=norm(s.data());render();setStatus("Live verbunden · alle Handys sehen denselben Stand")}},
+    fs.onSnapshot(ref,s=>{if(s.exists()){const d=norm(s.data());if(!server||d.updated>=server.updated)server=d;if(!pending){S=clone(server);render()}setStatus("Live verbunden · alle Handys sehen denselben Stand")}},
       ()=>setStatus("Verbindung unterbrochen. Seite neu laden.",false));
   }catch(e){setStatus("Keine Verbindung zur Datenbank. Internet prüfen und Seite neu laden.",false)}
 }
@@ -297,11 +308,14 @@ $("drawBtn").onclick=()=>{
 $("resetBtn").onclick=()=>ask("Abend zurücksetzen?","Alle Anmeldungen, Gäste und der Sitzplan werden gelöscht – auf allen Handys.","Zurücksetzen",
   ()=>act(st=>{Object.assign(st,empty())}).then(()=>flash("")).catch(()=>{}));
 
+const lastTap={};
 $("sim").addEventListener("click",e=>{
   const m=e.target.closest("[data-m]"),p=e.target.closest("[data-p]"),g=e.target.closest("[data-g]");
+  const key=(m||p||g)&&(m||p||g).dataset;const tid=key&&(key.m||key.p||key.g);
+  if(tid){const now=Date.now();if(lastTap[tid]&&now-lastTap[tid]<700)return;lastTap[tid]=now}
   if(m){const mem=byId(m.dataset.m);
     act(st=>{if(st.present.includes(mem.id))return -1;st.present.push(mem.id);return addLate(st,{id:mem.id,name:mem.name,guest:false})})
-      .then(s=>flash(s===-1?mem.name+" ist schon angemeldet":"Willkommen, "+mem.name+" · "+time()+(s?" · Platz "+s:""))).catch(()=>{});
+      .then(s=>flash(s===-1?mem.name+" ist angemeldet":"Willkommen, "+mem.name+" · "+time()+(s?" · Platz "+s:""))).catch(()=>{});
     return}
   if(!p&&!g)return;
   const id=p?p.dataset.p:g.dataset.g,name=p?byId(id).name:(S.guests.find(x=>x.id===id)||{}).name||"Gast";
