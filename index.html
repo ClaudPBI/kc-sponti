@@ -74,6 +74,7 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 .room .seatc.me{fill:var(--red-ink)}.room .num{font:700 14px "Zilla Slab",serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .room .num.me{fill:var(--card)}.room .nm{font:500 13px Barlow,sans-serif;fill:var(--ink)}.room .nm.g{fill:var(--guest)}
 .seat i{display:block;font-style:normal;font-size:13px;color:var(--soft)}
+body.locked nav,body.locked section{display:none!important}
 </style>
 </head>
 <body>
@@ -110,7 +111,7 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 
   <button class="btn main" id="drawBtn">Plätze auslosen</button>
   <p class="err" id="drawErr"></p>
-  <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend zurücksetzen</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend zurücksetzen</button><button class="btn" id="memBtn">Mitgliederliste bearbeiten</button></div>
 </section>
 
 <section id="sitzplan">
@@ -151,6 +152,16 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
   </form>
 </div>
 
+<div class="ov" id="memOv" role="dialog" aria-modal="true" aria-labelledby="memT">
+  <form class="dlg" id="memForm">
+    <h3 id="memT">Mitgliederliste</h3>
+    <p>Ein Vorname pro Zeile. Gespeichert wird nur in eurer Datenbank, nicht im Code der Seite.</p>
+    <textarea id="memTa" rows="12" style="width:100%;font:inherit;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></textarea>
+    <p class="err" id="memErr"></p>
+    <div class="row"><button class="btn" type="button" id="memNo">Abbrechen</button><button class="btn" type="submit" style="background:var(--red);border-color:var(--red);color:#fff">Speichern</button></div>
+  </form>
+</div>
+
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <div class="dlg">
     <h3 id="dlgT"></h3>
@@ -162,17 +173,18 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 <script src="config.js"></script>
 <script>
 {
-const MEMBERS=[["Jonas",1],["Lukas",2],["Laura",3],["Michael",4],["Patrick",5],["Tanja",6],["Lydia",7],["Franzi",8],["Jana",9],["Annika",10],["Lena",11],["Volking",12],["David",13],["Kathi",14],["Jan Luca",15],["Anna-Lena",16],["Steffen",17],["Philo",18]]
-  .map(([n,nr],i)=>({id:"m"+(i+1),name:n,nr:String(nr).padStart(2,"0")}));
+const DEMO_MEMBERS=Array.from({length:12},(_,i)=>({id:"m"+(i+1),name:"Mitglied "+(i+1)}));
+let MEMBERS=[];
 const SEATS=16,KEY="kc-sponti-demo-v3",FB_VER="10.12.2";
 const ROLES={1:"Strafen aufschreiben",5:"Telefonmann"},RSHORT={1:"Strafen",5:"Telefon"};
 const CFG=(window.KC_CONFIG&&window.KC_CONFIG.firebase&&window.KC_CONFIG.firebase.projectId)?window.KC_CONFIG.firebase:null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-const empty=()=>({present:[],guests:[],plan:null,drawnAt:null,redraws:0,updated:0});
+const empty=()=>({members:[],present:[],guests:[],plan:null,drawnAt:null,redraws:0,updated:0});
 function norm(d){const s=Object.assign(empty(),d||{});
-  s.present=Array.isArray(s.present)?s.present.filter(id=>byId(id)):[];
+  s.members=Array.isArray(s.members)?s.members.filter(m=>m&&m.id&&m.name):[];
+  s.present=Array.isArray(s.present)?s.present.filter(id=>s.members.some(m=>m.id===id)):[];
   s.guests=Array.isArray(s.guests)?s.guests.filter(g=>g&&g.id&&g.name):[];
   if(!s.plan||typeof s.plan!=="object"||!Object.keys(s.plan).length)s.plan=null;
   return s}
@@ -195,7 +207,7 @@ async function act(fn){
       const snap=await tx.get(remote.ref);
       if(!snap.exists())throw new Error("nocode");
       const st=norm(snap.data());const r=fn(st);st.updated=Date.now();
-      tx.set(remote.ref,{present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
+      tx.set(remote.ref,{members:st.members,present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
       done=st;return r;
     });
     pending--;if(done&&(!server||done.updated>=server.updated))server=done;
@@ -213,7 +225,7 @@ async function connect(code){
     const first=await fs.getDoc(ref);
     if(!first.exists()){ls.set("kc-code",null);setStatus("Dieser Vereins-Code ist nicht bekannt.",false);askCode("Der Code stimmt nicht. Bitte nochmal eingeben.");return}
     remote={fs,db,ref};ls.set("kc-code",code);
-    fs.onSnapshot(ref,s=>{if(s.exists()){const d=norm(s.data());if(!server||d.updated>=server.updated)server=d;if(!pending){S=clone(server);render()}setStatus("Live verbunden · alle Handys sehen denselben Stand")}},
+    fs.onSnapshot(ref,s=>{if(s.exists()){document.body.classList.remove("locked");const d=norm(s.data());if(!server||d.updated>=server.updated)server=d;if(!pending){S=clone(server);render()}setStatus("Live verbunden · alle Handys sehen denselben Stand");if(!S.members.length&&!openMembers.shown){openMembers.shown=1;openMembers("Noch keine Mitglieder gespeichert. Bitte einmal alle Namen eintragen, einen pro Zeile.")}}},
       ()=>setStatus("Verbindung unterbrochen. Seite neu laden.",false));
   }catch(e){setStatus("Keine Verbindung zur Datenbank. Internet prüfen und Seite neu laden.",false)}
 }
@@ -230,7 +242,7 @@ function freeSeat(st,test){if(!st.plan)return"";
   if(last!==k){st.plan[k]=st.plan[last];delete st.plan[last];return st.plan[k].name+" rückt von Platz "+last+" auf Platz "+k}
   if(!Object.keys(st.plan).length)st.plan=null;return""}
 function drawPlan(st){
-  const people=st.present.map(id=>({id,name:byId(id).name,guest:false})).concat(st.guests.map(g=>({id:g.id,name:g.name,guest:true})));
+  const people=st.present.map(id=>({id,name:(st.members.find(m=>m.id===id)||{}).name||"?",guest:false})).concat(st.guests.map(g=>({id:g.id,name:g.name,guest:true})));
   for(let i=people.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[people[i],people[j]]=[people[j],people[i]]}
   const plan={};people.forEach((p,i)=>plan[i+1]=p);
   if(st.plan)st.redraws++;st.plan=plan;st.drawnAt=time();return people.length}
@@ -240,8 +252,12 @@ function flash(t){const m=$("msg");m.textContent=t;clearTimeout(flash.t);flash.t
 function slots(){const hi=S.plan?Math.max(0,...Object.keys(S.plan).map(Number)):0;return Math.max(9,Math.ceil((Math.max(SEATS,hi)+1)/2))}
 function where(s){s=+s;const k=slots();if(s===2*k-1)return{side:"Wand",pos:k};return{side:s%2?"Tür":"Wand",pos:Math.ceil(s/2)}}
 function render(){
+  MEMBERS=S.members;
+  const me=$("me"),cur=me.value||ls.get("kc-me");
+  me.innerHTML=MEMBERS.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+  if(cur&&byId(cur))me.value=cur;
   $("count").textContent=total()+" angemeldet";
-  $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${m.id}" aria-pressed="${on}">${esc(m.name)}</button>`}).join("")+
+  $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${esc(m.id)}" aria-pressed="${on}">${esc(m.name)}</button>`}).join("")+
     S.guests.map(g=>`<button class="chip g" data-g="${esc(g.id)}" aria-label="Gast ${esc(g.name)} entfernen">${esc(g.name)} (Gast) ×</button>`).join("");
   $("drawBtn").textContent=S.plan?"Neu auslosen":"Plätze auslosen";
   const P=$("board");
@@ -282,7 +298,7 @@ function roomSVG(meId){
 }
 function seatOf(id){if(!S.plan)return null;for(const k in S.plan)if(S.plan[k].id===id)return k;return null}
 function renderMe(){
-  const id=$("me").value,m=byId(id),s=seatOf(id);
+  const id=$("me").value,m=byId(id)||{name:""},s=id?seatOf(id):null;
   $("mySeat").textContent=s||"–";
   $("myRoom").innerHTML=s?roomSVG(id):"";
   $("myInfo").textContent=s?"Seite "+where(s).side+", "+where(s).pos+". Platz von der Kegelbahn aus."+(ROLES[s]?" Deine Aufgabe heute: "+ROLES[s]+".":"")+" Viel Spaß, "+m.name+"!":(S.present.includes(id)?"Du bist angemeldet. Die Plätze werden gleich ausgelost.":"Du bist heute noch nicht angemeldet.");
@@ -306,7 +322,7 @@ $("drawBtn").onclick=()=>{
   else go();
 };
 $("resetBtn").onclick=()=>ask("Abend zurücksetzen?","Alle Anmeldungen, Gäste und der Sitzplan werden gelöscht – auf allen Handys.","Zurücksetzen",
-  ()=>act(st=>{Object.assign(st,empty())}).then(()=>flash("")).catch(()=>{}));
+  ()=>act(st=>{const mem=st.members;Object.assign(st,empty());st.members=mem}).then(()=>flash("")).catch(()=>{}));
 
 const lastTap={};
 $("sim").addEventListener("click",e=>{
@@ -334,8 +350,17 @@ $("guestForm").onsubmit=e=>{e.preventDefault();const n=$("guestName").value.trim
     .then(s=>flash("Gast "+n+" eingetragen"+(s?" · Platz "+s:""))).catch(()=>{})};
 $("guestName").oninput=()=>$("guestErr").textContent="";
 
-$("me").innerHTML=MEMBERS.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("");
-{const saved=ls.get("kc-me");if(saved&&byId(saved))$("me").value=saved}
+function openMembers(hint){$("memErr").textContent=hint||"";$("memTa").value=MEMBERS.map(m=>m.name).join("\n");$("memOv").classList.add("on");setTimeout(()=>$("memTa").focus(),50)}
+$("memBtn").onclick=()=>openMembers();
+$("memNo").onclick=()=>$("memOv").classList.remove("on");
+$("memForm").onsubmit=e=>{e.preventDefault();
+  const names=[...new Set($("memTa").value.split("\n").map(s=>s.trim().slice(0,30)).filter(Boolean))];
+  if(!names.length){$("memErr").textContent="Mindestens einen Namen eintragen.";return}
+  if(names.length>60){$("memErr").textContent="Höchstens 60 Namen.";return}
+  $("memOv").classList.remove("on");
+  act(st=>{const old=st.members;st.members=names.map(n=>old.find(m=>m.name===n)||{id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n});
+    st.present=st.present.filter(id=>st.members.some(m=>m.id===id));return st.members.length})
+    .then(n=>flash(n+" Mitglieder gespeichert")).catch(()=>{})};
 $("me").onchange=()=>{ls.set("kc-me",$("me").value);renderMe()};
 
 $("copyBtn").onclick=async()=>{
@@ -353,8 +378,9 @@ function route(){const v=(location.hash||"#terminal").slice(1);const ok=["termin
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===ok));}
 addEventListener("hashchange",route);route();
 
-if(CFG){const c=ls.get("kc-code");render();c?connect(c):(setStatus("Bitte Vereins-Code eingeben."),askCode())}
+if(CFG){document.body.classList.add("locked");const c=ls.get("kc-code");render();c?connect(c):(setStatus("Bitte Vereins-Code eingeben."),askCode())}
 else{try{const r=ls.get(KEY);if(r)S=norm(JSON.parse(r))}catch(e){}
+  if(!S.members.length)S.members=DEMO_MEMBERS.slice();
   setStatus("Demo-Modus: Alles, was du hier einträgst, bleibt nur in deinem Browser.");render()}
 }
 </script>
