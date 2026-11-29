@@ -261,7 +261,7 @@ function roomSVG(meId){
   <path d="M580 470 A80 80 0 0 1 660 390" fill="none" stroke="var(--soft)" stroke-dasharray="4 4"/><line x1="580" y1="470" x2="580" y2="390" stroke="var(--soft)" stroke-width="3"/>
   <text class="lab" x="620" y="492" text-anchor="middle">Eingang</text>
   <rect x="0" y="180" width="190" height="80" fill="var(--maple)"/><line x1="0" y1="220" x2="190" y2="220" stroke="var(--maple-ink)" stroke-opacity=".25" stroke-dasharray="8 6"/>
-  ${[0,1,2].map(i=>`<circle cx="${18+i*14}" cy="${202+i*8}" r="5" fill="#fff" stroke="var(--maple-ink)"/><circle cx="${18+i*14}" cy="${238-i*8}" r="5" fill="#fff" stroke="var(--maple-ink)"/>`).join("")}
+  ${[[2,0],[1,-1],[1,1],[0,-2],[0,0],[0,2],[-1,-1],[-1,1],[-2,0]].map(([c,r])=>`<circle cx="${46+c*12}" cy="${220+r*12}" r="${c===0&&r===0?6:5}" fill="#fff" stroke="var(--maple-ink)" stroke-width="${c===0&&r===0?2:1}"/>`).join("")}
   <text class="lab" x="95" y="170" text-anchor="middle">← Kegelbahn</text>
   <rect x="${x0-44}" y="${yW+30}" width="42" height="80" rx="4" fill="var(--hop)"/><text x="${x0-23}" y="${yW+70}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${x0-23} ${yW+70})" style="font:700 14px Barlow,sans-serif;fill:#1b2a12">Pult</text>
   <rect x="246" y="24" width="142" height="16" rx="2" fill="#2a2f2a"/><text class="lab" x="317" y="60" text-anchor="middle">Tafel</text>
