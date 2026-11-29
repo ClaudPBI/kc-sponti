@@ -150,6 +150,11 @@ body.locked nav,body.locked section{display:none!important}
 
 <section id="strafen">
   <div class="card">
+    <div class="between"><h3>Zu zahlen</h3><span class="tag" id="dueSum"></span></div>
+    <p class="note" style="margin:0 0 8px">Offene Strafen aus den letzten Abenden. Bezahlt wird vor dem Kegeln, zum Abhaken auf den Betrag tippen.</p>
+    <div id="dueList"></div>
+  </div>
+  <div class="card">
     <div class="between"><h3>Strafen heute</h3><label class="note" style="margin:0">Ich bin <select id="me2" style="min-height:36px;padding:4px 8px;font-size:15px"></select></label></div>
     <p id="fineWho" style="margin:0"></p>
     <p class="note" id="fineMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
@@ -158,7 +163,7 @@ body.locked nav,body.locked section{display:none!important}
   <div class="card">
     <div class="between"><h3>Summen</h3><span class="tag" id="fineSum"></span></div>
     <div id="fineTot"></div>
-    <p class="note">Wer am Abend nicht bezahlt, bekommt beim Abschluss des Abends 50 % Aufschlag.</p>
+    <p class="note">Bezahlt wird am nächsten Kegelabend vor dem Start. Wer dann nicht zahlt, bekommt beim Abschluss jenes Abends 50 % Aufschlag.</p>
   </div>
   <div class="card">
     <h3 style="margin-bottom:8px">Verlauf</h3>
@@ -380,7 +385,7 @@ $("drawBtn").onclick=()=>{
   if(S.plan)ask("Wirklich neu auslosen?","Für heute gibt es schon einen Sitzplan. Der alte Plan wird ersetzt.","Neu auslosen",go);
   else go();
 };
-$("resetBtn").onclick=()=>ask("Abend abschließen?","Die Strafen des Abends kommen in die Kasse. Wer nicht bezahlt hat, bekommt 50 % Aufschlag. Danach werden Anmeldungen, Gäste, Sitzplan und Strafen auf allen Handys zurückgesetzt.","Abschließen",
+$("resetBtn").onclick=()=>ask("Abend abschließen?","Die Strafen des Abends kommen in die Kasse und sind am nächsten Abend fällig. Wer heute seine offenen Strafen nicht bezahlt hat, bekommt 50 % Aufschlag. Danach werden Anmeldungen, Gäste, Sitzplan und Strafen auf allen Handys zurückgesetzt.","Abschließen",
   ()=>act(st=>{archive(st);const mem=st.members,hist=st.history;Object.assign(st,empty());st.members=mem;st.history=hist}).then(()=>flash("Abend abgeschlossen")).catch(()=>{}));
 
 const lastTap={};
@@ -448,8 +453,12 @@ function renderFines(){
   $("fineCat").innerHTML=FINES.map((grp,gi)=>`<h3 style="font-size:19px;margin:14px 0 8px">${grp.g}</h3><div class="row">${grp.items.map((it,ii)=>`<button class="chip" data-f="${gi}-${ii}">${esc(it[0])}${it[2]?" (AAW)":""} <span style="color:var(--soft)">${it[1]?euro(it[1]):"Runde"}</span></button>`).join("")}</div>`).join("");
   const t=totals(S.fines),keys=Object.keys(t).sort((a,b)=>t[b].c-t[a].c);
   $("fineSum").textContent="Heute gesamt: "+euro(keys.reduce((s,k)=>s+t[k].c,0));
-  $("fineTot").innerHTML=keys.length?keys.map(k=>{const x=t[k],pd=!!S.paid[k];
-    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}${x.r?`<i>${x.r}× Runde</i>`:""}</span><span class="amt">${euro(x.c)}</span>${x.c?(ok?`<button class="chip${pd?" in":""}" data-pay="${esc(k)}">${pd?"bezahlt":"offen"}</button>`:`<span class="tag" style="${pd?"":"background:var(--guest-bg);color:var(--guest)"}">${pd?"bezahlt":"offen"}</span>`):"<span></span>"}</div>`}).join(""):`<p class="note">Noch keine Strafen heute.</p>`;
+  $("fineTot").innerHTML=keys.length?keys.map(k=>{const x=t[k];
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}${x.r?`<i>${x.r}× Runde</i>`:""}</span><span class="amt">${euro(x.c)}</span><span></span></div>`}).join(""):`<p class="note">Noch keine Strafen heute.</p>`;
+  const due=debts(),dk=Object.keys(due).sort((a,b)=>due[a].name.localeCompare(due[b].name,"de"));
+  $("dueSum").textContent="offen "+euro(dk.reduce((s,k)=>s+due[k].o,0));
+  $("dueList").innerHTML=dk.length?dk.map(k=>{const x=due[k];
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}<i>${x.n} Abend${x.n===1?"":"e"}${x.s?" · inkl. "+euro(x.s)+" Aufschlag":""}</i></span><span></span><button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink);font-weight:600">${euro(x.o)}</button></div>`}).join(""):`<p class="note">Alles bezahlt.</p>`;
   const groups=[];const seen={};
   for(let i=S.fines.length-1;i>=0;i--){const f=S.fines[i];if(seen[f.gid]){seen[f.gid].n.push(f.n);seen[f.gid].c+=f.c;continue}const g={gid:f.gid,f:f.f,t:f.t,n:[f.n],c:f.c,w:f.w,each:f.c};seen[f.gid]=g;groups.push(g)}
   $("fineLog").innerHTML=groups.length?groups.slice(0,40).map(g=>`<div class="frow"><span><b>${esc(g.f)}</b><i>${g.t} · ${g.w?"Werfer "+esc(g.w)+" · ":""}${esc(g.n.join(", "))}</i></span><span class="amt">${g.c?euro(g.c):"Runde"}</span>${ok?`<button class="chip" data-del="${esc(g.gid)}" aria-label="Eintrag löschen">×</button>`:"<span></span>"}</div>`).join(""):`<p class="note">Noch nichts eingetragen.</p>`;
@@ -490,17 +499,28 @@ $("fineForm").onsubmit=e=>{e.preventDefault();
 function flashF(t){const m=$("fineMsg");m.textContent=t;clearTimeout(flashF.t);flashF.t=setTimeout(()=>m.textContent="",3500)}
 $("fineLog").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!canFine())return;const gid=b.dataset.del;
   ask("Eintrag löschen?","Die Strafe wird für alle betroffenen Personen entfernt.","Löschen",()=>act(st=>{st.fines=st.fines.filter(f=>f.gid!==gid)}).catch(()=>{}))});
-$("fineTot").addEventListener("click",e=>{const b=e.target.closest("[data-pay]");if(!b||!canFine())return;const k=b.dataset.pay;
-  act(st=>{if(st.paid[k])delete st.paid[k];else st.paid[k]=true}).catch(()=>{})});
+$("dueList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(b)settle(b.dataset.settle)});
 $("me2").onchange=()=>{$("me").value=$("me2").value;ls.set("kc-me",$("me2").value);render()};
 
 /* ---------- Kasse ---------- */
+const keyOf=(k,x)=>x.g?"g:"+x.n:k;
+function debts(){const d={};
+  for(const h of S.history)for(const k in h.items){const x=h.items[k];if(!(x.o>0))continue;const key=keyOf(k,x);
+    d[key]=d[key]||{name:x.n,guest:x.g,o:0,s:0,n:0};d[key].o+=x.o;d[key].n++;if(x.s)d[key].s+=x.o-x.c}
+  return d}
 function archive(st){
-  if(!st.fines.length)return;
-  const t=totals(st.fines),items={};
-  for(const k in t){const pd=!!st.paid[k];items[k]={n:t[k].name,c:t[k].c,r:t[k].r,g:t[k].guest,p:pd,o:pd?0:Math.round(t[k].c*1.5)}}
-  st.history.push({id:uid(),d:new Date().toISOString().slice(0,10),items});
+  /* nur echte Abende abschließen (verhindert doppelten Aufschlag bei versehentlichem Doppel-Tipp) */
+  if(!st.present.length&&!st.fines.length&&!st.guests.length)return false;
+  /* was heute fällig war und nicht bezahlt wurde: einmalig 50 % Aufschlag */
+  for(const h of st.history)for(const k in h.items){const x=h.items[k];if(x.o>0&&!x.s){x.o=Math.round(x.o*1.5);x.s=true}}
+  if(st.fines.length){const t=totals(st.fines),items={};
+    for(const k in t)items[k]={n:t[k].name,c:t[k].c,r:t[k].r,g:t[k].guest,p:!t[k].c,o:t[k].c,s:false};
+    st.history.push({id:uid(),d:new Date().toISOString().slice(0,10),items})}
+  return true;
 }
+function settle(key){const x=debts()[key];if(!x)return;
+  ask(x.name+" hat bezahlt?",euro(x.o)+" werden als bezahlt markiert.","Bezahlt",()=>act(st=>{
+    for(const h of st.history)for(const k in h.items){const y=h.items[k];if(keyOf(k,y)===key){y.o=0;y.p=true}}}).then(()=>flashF(x.name+": "+euro(x.o)+" bezahlt")).catch(()=>{}))}
 function renderKasse(){
   const yr=new Date().getFullYear(),sel=+($("kYear").value||yr);
   const years=[...new Set([yr].concat(S.history.map(h=>+h.d.slice(0,4))))].sort((a,b)=>b-a);
@@ -516,10 +536,7 @@ function renderKasse(){
     return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}</span><span class="amt">${euro(x.c)}</span><span class="amt">${x.o?`<button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink)">${euro(x.o)}</button>`:"–"}</span></div>`}).join(""):`<p class="note">Noch keine abgeschlossenen Abende. Ein Abend kommt in die Kasse, wenn er unter „Anmeldung“ zurückgesetzt wird.</p>`;
 }
 $("kYear").onchange=renderKasse;
-$("kList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(!b)return;const key=b.dataset.settle;
-  const name=key.startsWith("g:")?key.slice(2):(byId(key)||{}).name||"?";
-  ask(name+": offenen Betrag bezahlt?","Alle offenen Beträge von "+name+" werden als bezahlt markiert.","Bezahlt",()=>act(st=>{
-    for(const h of st.history)for(const k in h.items){const x=h.items[k];if((x.g?"g:"+x.n:k)===key){x.o=0;x.p=true}}}).catch(()=>{}))});
+$("kList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(b)settle(b.dataset.settle)});
 
 
 $("copyBtn").onclick=async()=>{
