@@ -124,6 +124,10 @@ body.locked nav,body.locked section{display:none!important}
   <button class="btn main" id="drawBtn">Plätze auslosen</button>
   <p class="err" id="drawErr"></p>
   <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend abschließen</button><button class="btn" id="memBtn">Mitgliederliste bearbeiten</button></div>
+  <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Testdaten zum Ausprobieren</summary>
+    <p class="note">Füllt die App mit 6 erfundenen vergangenen Abenden und einem laufenden Abend mit Strafen. „Löschen“ entfernt nur diese Testdaten, die Mitgliederliste bleibt.</p>
+    <div class="row" style="margin-top:8px"><button class="btn" id="testLoad">Testdaten laden</button><button class="btn" id="testDrop">Testdaten löschen</button></div>
+  </details>
 </section>
 
 <section id="sitzplan">
@@ -564,6 +568,65 @@ $("fineLog").addEventListener("click",e=>{const b=e.target.closest("[data-del]")
   ask("Eintrag löschen?","Die Strafe wird für alle betroffenen Personen entfernt.","Löschen",()=>act(st=>{st.fines=st.fines.filter(f=>f.gid!==gid)}).catch(()=>{}))});
 $("dueList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(b)settle(b.dataset.settle)});
 
+
+/* ---------- Testdaten (zum Ausprobieren, später wieder entfernbar) ---------- */
+function genTest(st){
+  const R=n=>Math.floor(Math.random()*n),pick=a=>a[R(a.length)],shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+  const GUESTS=["Sabine","Thomas","Nina","Kai","Mareike","Ben"];
+  const flat=[];FINES.forEach(g=>g.items.forEach(it=>flat.push(it)));
+  const weighted=[].concat(...flat.map(it=>Array(it[0]==="Pumpe"?35:it[2]?3:/Kegelkönig verloren|Pudelmütze verloren|Fehlen/.test(it[0])?0:/Kugel auf Grünfläche|Kugel wird eingeholt/.test(it[0])?1:2).fill(it)));
+  function evening(people){
+    const fines=[];let tt=19*60+45;
+    const n=10+R(20);
+    for(let i=0;i<n;i++){tt+=3+R(8);const t=String(Math.floor(tt/60)).padStart(2,"0")+":"+String(tt%60).padStart(2,"0");
+      const it=pick(weighted),gid=uid(),label=it[0]+(it[2]?" (AAW)":"");
+      let targets,w="";
+      if(it[2]){const th=pick(people);w=th.name;targets=people.filter(p=>p.id!==th.id)}
+      else if(it[3]){targets=shuffle(people).slice(0,2)}
+      else targets=[pick(people)];
+      const mult=/Unpünktlich/.test(it[0])?1+R(2):1;
+      for(const p of targets)fines.push({id:uid(),gid,p:p.id,n:p.name,g:!!p.guest,f:label,c:it[1]*mult,t,w,by:"Test",test:true});
+    }
+    return fines;
+  }
+  function crowd(){
+    const mem=shuffle(st.members).slice(0,Math.max(2,Math.round(st.members.length*(0.65+Math.random()*0.25))));
+    const gs=shuffle(GUESTS).slice(0,R(3)).map(n=>({id:"g"+uid(),name:n,guest:true}));
+    return {mem,gs,people:mem.map(m=>({id:m.id,name:m.name})).concat(gs)};
+  }
+  /* 6 vergangene Abende im 2-Wochen-Takt; alles bezahlt außer dem letzten */
+  const today=new Date();
+  for(let k=6;k>=1;k--){
+    const d=new Date(today);d.setDate(d.getDate()-14*k);
+    const c=crowd(),fines=evening(c.people),t=totals(fines),items={},rent=500;
+    for(const p of c.people){items[p.id]={n:p.name,c:0,m:rent,r:0,g:!!p.guest}}
+    for(const key in t){items[key]=items[key]||{n:t[key].name,c:0,m:0,r:0,g:t[key].guest};items[key].c=t[key].c;items[key].r=t[key].r}
+    for(const key in items){const x=items[key],open=k===1;x.o=open?x.c+x.m:0;x.p=!open;x.s=false}
+    st.history.push({id:uid(),d:d.toISOString().slice(0,10),rent,items,test:true});
+  }
+  /* laufender Abend */
+  const c=crowd();
+  st.present=c.mem.map(m=>m.id);st.guests=c.gs.map(g=>({id:g.id,name:g.name}));
+  drawPlan(st);st.drawnAt="20:00";
+  st.fines=evening(c.people);
+  st.paid=Object.assign({},st.paid,{rent:st.paid.rent||500,test:true});
+  return {ev:6,f:st.fines.length};
+}
+function dropTest(st){
+  const before=st.history.length;
+  st.history=st.history.filter(h=>!h.test);
+  st.fines=st.fines.filter(f=>!f.test);
+  if(st.paid.test){const mem=st.members,hist=st.history,rent=st.paid.rent;Object.assign(st,empty());st.members=mem;st.history=hist;st.paid=rent?{rent}:{}}
+  return before-st.history.length;
+}
+$("testLoad").onclick=()=>{
+  if(!MEMBERS.length){flash("Erst die Mitgliederliste eintragen.");return}
+  if(S.paid.test||S.history.some(h=>h.test)){flash("Testdaten sind schon geladen.");return}
+  if(total()||S.fines.length){ask("Testdaten laden?","Es läuft gerade ein echter Abend. Testdaten ersetzen Anmeldungen, Sitzplan und Strafen des laufenden Abends.","Trotzdem laden",()=>act(genTest).then(r=>flash("Testdaten geladen: "+r.ev+" alte Abende, "+r.f+" Strafen heute")).catch(()=>{}));return}
+  act(genTest).then(r=>flash("Testdaten geladen: "+r.ev+" alte Abende, "+r.f+" Strafen heute")).catch(()=>{});
+};
+$("testDrop").onclick=()=>ask("Testdaten löschen?","Alle Test-Abende, Test-Strafen und der Test-Abend werden entfernt – auf allen Handys. Die Mitgliederliste bleibt.","Löschen",
+  ()=>act(dropTest).then(n=>flash(n?"Testdaten gelöscht":"Keine Testdaten gefunden")).catch(()=>{}));
 
 /* ---------- Kasse ---------- */
 const keyOf=(k,x)=>x.g?"g:"+x.n:k;
