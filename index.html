@@ -429,7 +429,7 @@ $("me").onchange=()=>{ls.set("kc-me",$("me").value);render()};
 /* ---------- Strafen ---------- */
 const FINES=[
  {g:"20 ct",items:[["Pumpe",20],["9",20,1],["Schnapszahl im Spiel",20,1],["GAT (Gähnen am Tisch)",20]]},
- {g:"50 ct",items:[["Durchläufer",50,1],["Kranz",50,1],["Falsch/nicht eintragen auf Tafel",50],["Zwei Kegler auf Bahn (beide)",50],["KZT (Kugel zum Tisch)",50],["Kegler gestört",50],["Klingel",50],["Kugel fallen lassen",50],["Lustwurf",50],["Vorzeitiges Verlassen",50],["Werfen bei Rot",50],["Auf Kugel warten",50],["Ohne Pudelmütze gekegelt",50]]},
+ {g:"50 ct",items:[["Durchläufer",50,1],["Kranz",50,1],["Falsch/nicht eintragen auf Tafel",50],["Zwei Kegler auf Bahn (beide)",50,0,2],["KZT (Kugel zum Tisch)",50],["Kegler gestört",50],["Klingel",50],["Kugel fallen lassen",50],["Lustwurf",50],["Vorzeitiges Verlassen",50],["Werfen bei Rot",50],["Auf Kugel warten",50],["Ohne Pudelmütze gekegelt",50]]},
  {g:"Weitere",items:[["Falscher Trinkspruch",100],["Falsches KZT",200],["Fehlerhaftes Einholen Kugel",100],["Kugel auf Grünfläche",500],["Kugel rollt zurück",200],["Kugel wird eingeholt",500],["Unpünktlich (pro Spiel)",100],["Vorwarnen vor Strafe",200],["Fehlen unentschuldigt (zusätzlich)",1000],["Kegelkönig verloren (+ Neu)",1500],["Pudelmütze verloren (+ Neu)",1500],["Verlorenes Spiel",0],["Kegelkönig vergessen",0]]}
 ];
 const euro=c=>(c/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
@@ -464,12 +464,13 @@ function renderFines(){
   $("fineLog").innerHTML=groups.length?groups.slice(0,40).map(g=>`<div class="frow"><span><b>${esc(g.f)}</b><i>${g.t} · ${g.w?"Werfer "+esc(g.w)+" · ":""}${esc(g.n.join(", "))}</i></span><span class="amt">${g.c?euro(g.c):"Runde"}</span>${ok?`<button class="chip" data-del="${esc(g.gid)}" aria-label="Eintrag löschen">×</button>`:"<span></span>"}</div>`).join(""):`<p class="note">Noch nichts eingetragen.</p>`;
 }
 function openFine(gi,ii){
-  const it=FINES[gi].items[ii];fineSel={label:it[0]+(it[2]?" (AAW)":""),c:it[1],aaw:!!it[2],pick:new Set(),n:1,all:false};
+  const it=FINES[gi].items[ii];fineSel={label:it[0]+(it[2]?" (AAW)":""),c:it[1],aaw:!!it[2],need:it[3]||0,pick:new Set(),n:1,all:false};
   $("fT").textContent=fineSel.label;$("fP").textContent=(it[1]?euro(it[1]):"Runde")+(fineSel.aaw?" für alle außer dem Werfer":" pro Person");
   $("fQ").textContent="Wer?";$("fErr").textContent="";$("fN").textContent="1";
   $("fineQty").style.display=fineSel.aaw||!it[1]?"none":"flex";
   $("fineAll").style.display=fineSel.aaw?"none":"inline-flex";$("fineAll").textContent="Abwesende Mitglieder zeigen";
   if(fineSel.aaw)$("fQ").textContent="Wer hat geworfen?";
+  if(fineSel.need)$("fQ").textContent="Welche "+fineSel.need+" Kegler? (genau "+fineSel.need+" auswählen)";
   renderPick();$("fineOv").classList.add("on");
 }
 function renderPick(){
@@ -477,14 +478,19 @@ function renderPick(){
 }
 $("fineCat").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;const [gi,ii]=b.dataset.f.split("-").map(Number);openFine(gi,ii)});
 $("finePick").addEventListener("click",e=>{const b=e.target.closest("[data-pk]");if(!b)return;const id=b.dataset.pk;
-  if(fineSel.aaw){fineSel.pick=new Set([id])}else{fineSel.pick.has(id)?fineSel.pick.delete(id):fineSel.pick.add(id)}
-  $("fErr").textContent="";renderPick()});
+  $("fErr").textContent="";
+  if(fineSel.aaw){fineSel.pick=new Set([id])}
+  else if(fineSel.pick.has(id))fineSel.pick.delete(id);
+  else if(fineSel.need&&fineSel.pick.size>=fineSel.need){$("fErr").textContent="Es sind schon "+fineSel.need+" ausgewählt. Erst einen abwählen.";return}
+  else fineSel.pick.add(id);
+  renderPick()});
 $("fineAll").onclick=()=>{fineSel.all=!fineSel.all;$("fineAll").textContent=fineSel.all?"Nur Anwesende zeigen":"Abwesende Mitglieder zeigen";renderPick()};
 $("fMinus").onclick=()=>{fineSel.n=Math.max(1,fineSel.n-1);$("fN").textContent=fineSel.n};
 $("fPlus").onclick=()=>{fineSel.n=Math.min(20,fineSel.n+1);$("fN").textContent=fineSel.n};
 $("fNo").onclick=()=>$("fineOv").classList.remove("on");
 $("fineForm").onsubmit=e=>{e.preventDefault();
   if(!fineSel.pick.size){$("fErr").textContent=fineSel.aaw?"Wähle den Werfer.":"Wähle mindestens eine Person.";return}
+  if(fineSel.need&&fineSel.pick.size!==fineSel.need){$("fErr").textContent="Bitte genau "+fineSel.need+" Kegler auswählen.";return}
   if(!canFine()){$("fErr").textContent="Nur Platz 1 kann Strafen eintragen.";return}
   const sel=fineSel,all=people(true),nameOf=id=>(all.find(p=>p.id===id)||{}).name||"?",gid=uid(),t=time(),by=(byId(myId())||{}).name||"";
   let targets,w="";
