@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KC Sponti Check-in</title>
+<meta name="theme-color" content="#3b2618">
+<link rel="apple-touch-icon" href="logo.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: geselliger Vereinsabend des KC Sponti, aber aufgeräumt wie ein echtes Produkt
+   IDEA: das Vereinswappen – Hopfenlaub, weiße Kegel, Holzrad, Banderole
+   PICTURE: Wappen im Kopf, das Terminal mit Ahorn-Bahn als Auflegefläche
+   COLOUR and TYPE: Hopfengrün dunkel/hell, Holzbraun, Shirt-Beige; Zilla Slab + Barlow
+   LAYOUT: eine Spalte wie ein Handy, Reiter oben, max 760px */
+:root{color-scheme:light dark;
+--bg:light-dark(#efe7d6,#141a12);--card:light-dark(#fbf8f1,#1e271b);--ink:light-dark(#1b1a14,#eef0e6);
+--soft:light-dark(#5e5a4c,#a9b19c);--line:light-dark(#ddd3bd,#2f3b2a);--maple:light-dark(#e6c690,#c9a265);
+--maple-ink:#3a2708;--red:#2f5d23;--red-ink:light-dark(#2f5d23,#9ccf6a);--hop:#8fbf5a;--wood:#3b2618;--ok:light-dark(#1d7a4a,#5fd39a);
+--ok-bg:light-dark(#e3f4ea,#173a2b);--guest:light-dark(#8a5a00,#f2c56b);--guest-bg:light-dark(#fbf0d6,#3a2f14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 48px}
+header{background:var(--wood);color:#f3ecdc;padding:20px 16px 0;border-bottom:4px solid var(--hop)}
+header .in{max-width:760px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{font-size:clamp(30px,7vw,42px);letter-spacing:.01em}.brand p{margin:2px 0 0;color:#d9cdb3;font-size:15px}.brand img{width:clamp(92px,24vw,132px);height:auto;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+nav a{flex:none;color:#d9cdb3;text-decoration:none;padding:12px 14px;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+nav a.on{color:#fff;border-color:var(--hop)}
+.demo{font-size:13px;color:var(--soft);margin:12px 0 0}
+section{display:none;padding-top:20px}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.lane{background:var(--maple);color:var(--maple-ink);border-radius:14px;padding:26px 18px;text-align:center;position:relative;overflow:hidden}
+.lane::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(58,39,8,.08) 46px 48px)}
+.lane>*{position:relative}
+.lane h2{font-size:clamp(30px,7vw,44px)}
+.lane .msg{margin-top:10px;font-size:18px;font-weight:600;min-height:28px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h3{font-size:24px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;min-height:44px;cursor:pointer}
+.chip.in{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.chip.g{background:var(--guest-bg);color:var(--guest);border-color:transparent}
+.tag{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok);font-weight:600}
+button.btn{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:#fff;width:100%;font-size:18px;min-height:54px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1}
+.err{color:var(--red-ink);font-size:14px;margin:8px 0 0;min-height:1em}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seat{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.seat b{font-family:"Zilla Slab",serif;font-size:26px;width:34px;text-align:right;color:var(--red-ink)}
+.seat.free{color:var(--soft);border-style:dashed}
+.seat small{display:block;color:var(--guest);font-size:13px}
+.big{font-family:"Zilla Slab",serif;font-weight:700;font-size:clamp(72px,22vw,120px);line-height:1;color:var(--red-ink)}
+.push{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:16px}
+.push .ic{width:40px;height:40px;border-radius:10px;background:var(--wood);overflow:hidden;display:grid;place-items:center;flex:none}
+.ov{position:fixed;inset:0;background:rgba(10,14,8,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov.on{display:flex}
+.dlg{background:var(--card);border-radius:16px;padding:22px;max-width:380px;width:100%}
+.dlg p{color:var(--soft)}
+.dlg .row button{flex:1}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+@media(max-width:420px){.board{grid-template-columns:minmax(0,1fr)}}
+.room{overflow-x:auto;margin:0 -4px 14px;padding:0 4px}.room svg{display:block;width:100%;min-width:600px;height:auto}
+.room .wall{fill:none;stroke:var(--ink);stroke-width:4}.room .flr{fill:var(--card)}
+.room .tbl{fill:var(--wood)}.room .lab{fill:var(--soft);font:600 14px Barlow,sans-serif}
+.room .seatc{fill:var(--bg);stroke:var(--red-ink);stroke-width:2}.room .seatc.free{stroke:var(--line);stroke-dasharray:4 3}
+.room .seatc.me{fill:var(--red-ink)}.room .num{font:700 14px "Zilla Slab",serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.room .num.me{fill:var(--card)}.room .nm{font:500 13px Barlow,sans-serif;fill:var(--ink)}.room .nm.g{fill:var(--guest)}
+.seat i{display:block;font-style:normal;font-size:13px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="brand">
+    <img src="logo.png" alt="Wappen des KC Sponti">
+    <div><h1>KC Sponti</h1><p>Check-in · Gäste · Sitzplätze auslosen</p></div>
+  </div>
+  <nav aria-label="Ansichten">
+    <a href="#terminal" data-v="terminal">Anmeldung</a>
+    <a href="#sitzplan" data-v="sitzplan">Sitzplan</a>
+    <a href="#mitglied" data-v="mitglied">Mitglieder-Ansicht</a>
+  </nav>
+</div></header>
+
+<div class="wrap">
+<p class="demo" id="status" aria-live="polite"></p>
+
+<section id="terminal">
+  <div class="lane">
+    <h2>Wer ist heute da?</h2>
+    <p style="margin:6px 0 4px">Zum Anmelden auf deinen Namen tippen, nochmal tippen zum Abmelden.</p>
+    <p style="margin:0 0 14px"><span class="tag" id="count">0 angemeldet</span></p>
+    <div class="row" id="sim" style="justify-content:center"></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+  </div>
+
+
+  <div class="card" style="margin-top:16px">
+    <h3 style="margin-bottom:10px">Gast eintragen</h3>
+    <form class="row" id="guestForm"><input id="guestName" placeholder="Vorname des Gastes" autocomplete="off"><button class="btn" type="submit">Hinzufügen</button></form>
+    <p class="err" id="guestErr"></p>
+  </div>
+
+  <button class="btn main" id="drawBtn">Plätze auslosen</button>
+  <p class="err" id="drawErr"></p>
+  <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend zurücksetzen</button></div>
+</section>
+
+<section id="sitzplan">
+  <div class="card">
+    <div class="between"><h3>Sitzplan heute</h3><span class="note" id="drawnAt"></span></div>
+    <div class="room" id="room"></div>
+    <div class="board" id="board"></div>
+    <p class="note" id="noPlan">Noch nicht ausgelost. Unter „Anmeldung“ auf „Plätze auslosen“ tippen.</p>
+  </div>
+  <div class="row"><button class="btn" id="copyBtn">Sitzplan teilen (WhatsApp)</button></div>
+  <p class="note" id="copyNote"></p>
+</section>
+
+<section id="mitglied">
+  <div class="push" id="push">
+    <div class="ic"><img src="logo.png" alt="" style="width:36px"></div>
+    <div><b>KC Sponti</b><br><span id="pushTx" style="color:var(--soft)"></span></div>
+  </div>
+  <div class="card" style="text-align:center">
+    <label for="me" class="note" style="display:block;margin:0 0 8px">Ich bin:</label>
+    <select id="me" style="width:100%"></select>
+    <p class="note" style="margin-top:18px">Dein Platz heute</p>
+    <div class="big" id="mySeat">–</div>
+    <p id="myInfo" class="note"></p>
+    <div class="room" id="myRoom" style="margin-top:12px"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="ov" id="codeOv" role="dialog" aria-modal="true" aria-labelledby="codeT">
+  <form class="dlg" id="codeForm">
+    <h3 id="codeT">Vereins-Code</h3>
+    <p>Einmal eingeben, das Handy merkt ihn sich.</p>
+    <input id="codeIn" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%">
+    <p class="err" id="codeErr"></p>
+    <div class="row" style="margin-top:8px"><button class="btn" type="submit" style="background:var(--red);border-color:var(--red);color:#fff">Los geht's</button></div>
+  </form>
+</div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlg">
+    <h3 id="dlgT"></h3>
+    <p id="dlgP"></p>
+    <div class="row"><button class="btn" id="dlgNo">Abbrechen</button><button class="btn" id="dlgYes" style="background:var(--red);border-color:var(--red);color:#fff"></button></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+{
+const MEMBERS=[["Jonas",1],["Lukas",2],["Laura",3],["Michael",4],["Patrick",5],["Tanja",6],["Lydia",7],["Franzi",8],["Jana",9],["Annika",10],["Lena",11],["Volking",12],["David",13],["Kathi",14],["Jan Luca",15],["Anna-Lena",16],["Steffen",17],["Philo",18]]
+  .map(([n,nr],i)=>({id:"m"+(i+1),name:n,nr:String(nr).padStart(2,"0")}));
+const SEATS=16,KEY="kc-sponti-demo-v3",FB_VER="10.12.2";
+const ROLES={1:"Strafen aufschreiben",5:"Telefonmann"},RSHORT={1:"Strafen",5:"Telefon"};
+const CFG=(window.KC_CONFIG&&window.KC_CONFIG.firebase&&window.KC_CONFIG.firebase.projectId)?window.KC_CONFIG.firebase:null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const empty=()=>({present:[],guests:[],plan:null,drawnAt:null,redraws:0,updated:0});
+function norm(d){const s=Object.assign(empty(),d||{});
+  s.present=Array.isArray(s.present)?s.present.filter(id=>byId(id)):[];
+  s.guests=Array.isArray(s.guests)?s.guests.filter(g=>g&&g.id&&g.name):[];
+  if(!s.plan||typeof s.plan!=="object"||!Object.keys(s.plan).length)s.plan=null;
+  return s}
+const byId=id=>MEMBERS.find(m=>m.id===id);
+const time=()=>new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+let S=empty(),remote=null;
+const total=()=>S.present.length+S.guests.length;
+
+/* ---------- Speicher: Demo (lokal) oder Firebase (gemeinsam) ---------- */
+function setStatus(t,ok){const e=$("status");e.textContent=t;e.style.color=ok===false?"var(--red-ink)":""}
+async function act(fn){
+  if(!remote){const r=fn(S);S.updated=Date.now();ls.set(KEY,JSON.stringify(S));render();return r}
+  const {runTransaction}=remote.fs;
+  return runTransaction(remote.db,async tx=>{
+    const snap=await tx.get(remote.ref);
+    if(!snap.exists())throw new Error("nocode");
+    const st=norm(snap.data());const r=fn(st);st.updated=Date.now();
+    tx.set(remote.ref,{present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
+    return r;
+  }).catch(e=>{setStatus(e.message==="nocode"?"Vereins-Code ungültig. Bitte neu eingeben.":"Speichern fehlgeschlagen. Bitte Internet prüfen und nochmal tippen.",false);if(e.message==="nocode")askCode();throw e});
+}
+async function connect(code){
+  setStatus("Verbinde …");
+  try{
+    const [app,fs]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`)]);
+    const db=fs.getFirestore(app.initializeApp(CFG));const ref=fs.doc(db,"abende",code);
+    const first=await fs.getDoc(ref);
+    if(!first.exists()){ls.set("kc-code",null);setStatus("Dieser Vereins-Code ist nicht bekannt.",false);askCode("Der Code stimmt nicht. Bitte nochmal eingeben.");return}
+    remote={fs,db,ref};ls.set("kc-code",code);
+    fs.onSnapshot(ref,s=>{if(s.exists()){S=norm(s.data());render();setStatus("Live verbunden · alle Handys sehen denselben Stand")}},
+      ()=>setStatus("Verbindung unterbrochen. Seite neu laden.",false));
+  }catch(e){setStatus("Keine Verbindung zur Datenbank. Internet prüfen und Seite neu laden.",false)}
+}
+function askCode(msg){$("codeErr").textContent=msg||"";$("codeOv").classList.add("on");setTimeout(()=>$("codeIn").focus(),50)}
+$("codeForm").onsubmit=e=>{e.preventDefault();const c=$("codeIn").value.trim();
+  if(c.length<4){$("codeErr").textContent="Gib den Vereins-Code ein.";return}
+  $("codeOv").classList.remove("on");connect(c)};
+
+/* ---------- Logik (arbeitet immer auf dem übergebenen Stand) ---------- */
+function addLate(st,p){if(!st.plan)return 0;const ks=Object.keys(st.plan).map(Number);const s=(ks.length?Math.max(...ks):0)+1;st.plan[s]=p;return s}
+function freeSeat(st,test){if(!st.plan)return"";
+  const ks=Object.keys(st.plan).map(Number).sort((a,b)=>a-b),k=ks.find(x=>test(st.plan[x]));if(k===undefined)return"";
+  const last=ks[ks.length-1];delete st.plan[k];
+  if(last!==k){st.plan[k]=st.plan[last];delete st.plan[last];return st.plan[k].name+" rückt von Platz "+last+" auf Platz "+k}
+  if(!Object.keys(st.plan).length)st.plan=null;return""}
+function drawPlan(st){
+  const people=st.present.map(id=>({id,name:byId(id).name,guest:false})).concat(st.guests.map(g=>({id:g.id,name:g.name,guest:true})));
+  for(let i=people.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[people[i],people[j]]=[people[j],people[i]]}
+  const plan={};people.forEach((p,i)=>plan[i+1]=p);
+  if(st.plan)st.redraws++;st.plan=plan;st.drawnAt=time();return people.length}
+
+/* ---------- Anzeige ---------- */
+function flash(t){const m=$("msg");m.textContent=t;clearTimeout(flash.t);flash.t=setTimeout(()=>m.textContent="",3500)}
+function slots(){const hi=S.plan?Math.max(0,...Object.keys(S.plan).map(Number)):0;return Math.max(9,Math.ceil((Math.max(SEATS,hi)+1)/2))}
+function where(s){s=+s;const k=slots();if(s===2*k-1)return{side:"Wand",pos:k};return{side:s%2?"Tür":"Wand",pos:Math.ceil(s/2)}}
+function render(){
+  $("count").textContent=total()+" angemeldet";
+  $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${m.id}" aria-pressed="${on}">${on?"✓ ":""}${esc(m.name)}</button>`}).join("")+
+    S.guests.map(g=>`<button class="chip g" data-g="${esc(g.id)}" aria-label="Gast ${esc(g.name)} entfernen">${esc(g.name)} (Gast) ×</button>`).join("");
+  $("drawBtn").textContent=S.plan?"Neu auslosen":"Plätze auslosen";
+  const P=$("board");
+  if(S.plan){
+    $("noPlan").style.display="none";$("drawnAt").textContent="ausgelost um "+S.drawnAt+(S.redraws?" · "+S.redraws+"× neu":"");
+    const n=2*slots()-1;P.innerHTML=Array.from({length:n},(_,i)=>{const p=S.plan[i+1],sd=`<i>${where(i+1).side}${ROLES[i+1]?` · <b style="font:inherit;color:var(--red-ink);width:auto">${ROLES[i+1]}</b>`:""}</i>`;
+      return p?`<div class="seat"><b>${i+1}</b><span>${esc(p.name)}${p.guest?"<small>Gast</small>":""}${sd}</span></div>`:`<div class="seat free"><b>${i+1}</b><span>frei${sd}</span></div>`}).join("");
+  }else{$("noPlan").style.display="block";$("drawnAt").textContent="";P.innerHTML=""}
+  $("room").innerHTML=roomSVG(null);
+  renderMe();
+}
+function roomSVG(meId){
+  const k=slots(),x0=270,x1=760,w=(x1-x0)/k,X=i=>x0+(i-0.5)*w,yW=150,yT=290;
+  let o=`<svg viewBox="0 0 800 500" role="img" aria-label="Raumplan mit Tisch, Kegelbahn, Pult, Tafel und Säule">
+  <rect class="flr" x="0" y="20" width="790" height="450"/>
+  <path class="wall" d="M790 20 H0 M790 20 V470 H660 M580 470 H0"/>
+  <path d="M580 470 A80 80 0 0 1 660 390" fill="none" stroke="var(--soft)" stroke-dasharray="4 4"/><line x1="580" y1="470" x2="580" y2="390" stroke="var(--soft)" stroke-width="3"/>
+  <text class="lab" x="620" y="492" text-anchor="middle">Eingang</text>
+  <rect x="0" y="180" width="190" height="80" fill="var(--maple)"/><line x1="0" y1="220" x2="190" y2="220" stroke="var(--maple-ink)" stroke-opacity=".25" stroke-dasharray="8 6"/>
+  ${[0,1,2].map(i=>`<circle cx="${18+i*14}" cy="${202+i*8}" r="5" fill="#fff" stroke="var(--maple-ink)"/><circle cx="${18+i*14}" cy="${238-i*8}" r="5" fill="#fff" stroke="var(--maple-ink)"/>`).join("")}
+  <text class="lab" x="95" y="170" text-anchor="middle">← Kegelbahn</text>
+  <rect x="${x0-44}" y="${yW+30}" width="42" height="80" rx="4" fill="var(--hop)"/><text x="${x0-23}" y="${yW+70}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${x0-23} ${yW+70})" style="font:700 14px Barlow,sans-serif;fill:#1b2a12">Pult</text>
+  <rect x="300" y="24" width="190" height="16" rx="2" fill="#2a2f2a"/><text class="lab" x="395" y="60" text-anchor="middle">Tafel</text>
+  <rect class="tbl" x="${x0}" y="${yW+30}" width="${x1-x0}" height="80" rx="6"/>
+  <text x="${x0+10}" y="${yW+50}" style="font:600 13px Barlow,sans-serif;fill:#f3ecdc">Wand ↑</text>
+  <text x="${x0+10}" y="${yT-38}" style="font:600 13px Barlow,sans-serif;fill:#f3ecdc">Tür ↓</text>
+  <rect x="${X(k)-16}" y="${yT-16}" width="32" height="32" fill="var(--soft)"/><text class="lab" x="${X(k)}" y="${yT+38}" text-anchor="middle">Säule</text>`;
+  for(let i=1;i<=k;i++){
+    for(const side of ["Wand","Tür"]){
+      if(side==="Tür"&&i===k)continue;
+      const s=i===k?2*k-1:(side==="Tür"?2*i-1:2*i),p=S.plan&&S.plan[s],x=X(i),y=side==="Wand"?yW:yT,me=p&&p.id===meId;
+      o+=`<circle class="seatc${p?"":" free"}${me?" me":""}" cx="${x}" cy="${y}" r="17"/><text class="num${me?" me":""}" x="${x}" y="${y}">${s}</text>`;
+      if(p){const ty=side==="Wand"?y-24:y+26;
+        o+=`<text class="nm${p.guest?" g":""}" x="${x}" y="${ty}" transform="rotate(${side==="Wand"?-45:45} ${x} ${ty})"${me?' style="font-weight:700;fill:var(--red-ink)"':""}>${esc(p.name)}${RSHORT[s]?`<tspan style="font-weight:700;fill:var(--red-ink)"> · ${RSHORT[s]}</tspan>`:""}</text>`}
+    }
+  }
+  return o+"</svg>";
+}
+function seatOf(id){if(!S.plan)return null;for(const k in S.plan)if(S.plan[k].id===id)return k;return null}
+function renderMe(){
+  const id=$("me").value,m=byId(id),s=seatOf(id);
+  $("mySeat").textContent=s||"–";
+  $("myRoom").innerHTML=s?roomSVG(id):"";
+  $("myInfo").textContent=s?"Seite "+where(s).side+", "+where(s).pos+". Platz von der Kegelbahn aus."+(ROLES[s]?" Deine Aufgabe heute: "+ROLES[s]+".":"")+" Viel Spaß, "+m.name+"!":(S.present.includes(id)?"Du bist angemeldet. Die Plätze werden gleich ausgelost.":"Du bist heute noch nicht angemeldet.");
+  $("push").style.display=s?"flex":"none";
+  $("pushTx").textContent=s?"Plätze ausgelost: Dein Platz heute ist "+s+" ("+where(s).side+")."+(ROLES[s]?" Du bist heute "+(s==1?"für die Strafen zuständig.":"Telefonmann."):""):"";
+}
+
+/* ---------- Dialog ---------- */
+let onYes=null;
+function ask(t,p,yes,fn){$("dlgT").textContent=t;$("dlgP").textContent=p;$("dlgYes").textContent=yes;onYes=fn;$("ov").classList.add("on");$("dlgNo").focus()}
+const close=()=>{$("ov").classList.remove("on");onYes=null};
+$("dlgNo").onclick=close;$("dlgYes").onclick=()=>{const f=onYes;close();f&&f()};
+$("ov").onclick=e=>{if(e.target.id==="ov")close()};
+
+/* ---------- Bedienung ---------- */
+$("drawBtn").onclick=()=>{
+  $("drawErr").textContent="";
+  if(!total()){$("drawErr").textContent="Es ist noch niemand angemeldet.";return}
+  const go=()=>act(drawPlan).then(n=>{if(n)location.hash="sitzplan"}).catch(()=>{});
+  if(S.plan)ask("Wirklich neu auslosen?","Für heute gibt es schon einen Sitzplan. Der alte Plan wird ersetzt.","Neu auslosen",go);
+  else go();
+};
+$("resetBtn").onclick=()=>ask("Abend zurücksetzen?","Alle Anmeldungen, Gäste und der Sitzplan werden gelöscht – auf allen Handys.","Zurücksetzen",
+  ()=>act(st=>{Object.assign(st,empty())}).then(()=>flash("")).catch(()=>{}));
+
+$("sim").addEventListener("click",e=>{
+  const m=e.target.closest("[data-m]"),p=e.target.closest("[data-p]"),g=e.target.closest("[data-g]");
+  if(m){const mem=byId(m.dataset.m);
+    act(st=>{if(st.present.includes(mem.id))return -1;st.present.push(mem.id);return addLate(st,{id:mem.id,name:mem.name,guest:false})})
+      .then(s=>flash(s===-1?mem.name+" ist schon angemeldet":"Willkommen, "+mem.name+" · "+time()+(s?" · Platz "+s:""))).catch(()=>{});
+    return}
+  if(!p&&!g)return;
+  const id=p?p.dataset.p:g.dataset.g,name=p?byId(id).name:(S.guests.find(x=>x.id===id)||{}).name||"Gast";
+  const doIt=()=>act(st=>{
+      if(p)st.present=st.present.filter(x=>x!==id);else st.guests=st.guests.filter(x=>x.id!==id);
+      return freeSeat(st,x=>x.id===id)})
+    .then(moved=>flash(name+" abgemeldet"+(moved?" · "+moved:""))).catch(()=>{});
+  if(S.plan)ask(name+" abmelden?","Die Plätze sind schon ausgelost. Wer auf dem letzten Platz sitzt, rückt auf den freien Platz nach. Alle anderen behalten ihren Platz.","Abmelden",doIt);
+  else doIt();
+});
+$("guestForm").onsubmit=e=>{e.preventDefault();const n=$("guestName").value.trim().slice(0,30);
+  if(!n){$("guestErr").textContent="Gib einen Namen ein.";return}
+  const g={id:"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n};
+  $("guestName").value="";$("guestErr").textContent="";
+  act(st=>{st.guests.push(g);return addLate(st,{id:g.id,name:n,guest:true})})
+    .then(s=>flash("Gast "+n+" eingetragen"+(s?" · Platz "+s:""))).catch(()=>{})};
+$("guestName").oninput=()=>$("guestErr").textContent="";
+
+$("me").innerHTML=MEMBERS.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("");
+{const saved=ls.get("kc-me");if(saved&&byId(saved))$("me").value=saved}
+$("me").onchange=()=>{ls.set("kc-me",$("me").value);renderMe()};
+
+$("copyBtn").onclick=async()=>{
+  if(!S.plan){$("copyNote").textContent="Erst auslosen, dann teilen.";return}
+  const lines=["KC Sponti – Sitzplan "+new Date().toLocaleDateString("de-DE")];
+  for(const i of Object.keys(S.plan).map(Number).sort((a,b)=>a-b))lines.push(i+" "+S.plan[i].name+(S.plan[i].guest?" (Gast)":"")+" – "+where(i).side+(ROLES[i]?" – "+ROLES[i]:""));
+  const text=lines.join("\n");
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text);$("copyNote").textContent="Kopiert. Jetzt in die WhatsApp-Gruppe einfügen."}
+  catch(e){$("copyNote").textContent="Teilen und Kopieren sind hier gesperrt."}
+};
+
+function route(){const v=(location.hash||"#terminal").slice(1);const ok=["terminal","sitzplan","mitglied"].includes(v)?v:"terminal";
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===ok));}
+addEventListener("hashchange",route);route();
+
+if(CFG){const c=ls.get("kc-code");render();c?connect(c):(setStatus("Bitte Vereins-Code eingeben."),askCode())}
+else{try{const r=ls.get(KEY);if(r)S=norm(JSON.parse(r))}catch(e){}
+  setStatus("Demo-Modus: Alles, was du hier einträgst, bleibt nur in deinem Browser.");render()}
+}
+</script>
+</body>
+</html>
