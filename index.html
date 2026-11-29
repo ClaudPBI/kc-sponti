@@ -156,11 +156,6 @@ body.locked nav,body.locked section{display:none!important}
 
 <section id="strafen">
   <div class="card">
-    <div class="between"><h3>Zu zahlen</h3><span class="tag" id="dueSum"></span></div>
-    <p class="note" style="margin:0 0 8px">Offene Strafen aus den letzten Abenden. Bezahlt wird vor dem Kegeln, zum Abhaken auf den Betrag tippen.</p>
-    <div id="dueList"></div>
-  </div>
-  <div class="card">
     <h3>Strafen heute</h3>
     <p id="fineWho" style="margin:0"></p>
     <p class="note" id="fineMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
@@ -183,10 +178,15 @@ body.locked nav,body.locked section{display:none!important}
 
 <section id="kasse">
   <div class="card">
-    <div class="between"><h3>Kasse</h3><select id="kYear" style="flex:none;min-height:36px;padding:4px 8px;font-size:15px"></select></div>
+    <div class="between"><h3>Zu zahlen</h3><span class="tag" id="dueSum"></span></div>
+    <p class="note" id="dueInfo" style="margin:0 0 8px"></p>
+    <div id="dueList"></div>
+    <p class="note" id="dueMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
+  </div>
+  <div class="card">
+    <div class="between"><h3>Jahresübersicht</h3><select id="kYear" style="flex:none;min-height:36px;padding:4px 8px;font-size:15px"></select></div>
     <p class="note" id="kInfo" style="margin:0 0 12px"></p>
     <div id="kList"></div>
-    <p class="note">Zum Begleichen auf den offenen Betrag tippen.</p>
   </div>
 </section>
 
@@ -393,7 +393,7 @@ function renderMyFines(){const id=$("me").value;if(!id){$("myFines").innerHTML=`
   const mine=S.fines.filter(f=>f.p===id),sum=mine.reduce((s,f)=>s+f.c,0),runden=mine.filter(f=>!f.c).length;
   const d=debts()[id],pr=pumps(),pi=pr.findIndex(x=>x.id===id);
   let o=`<div class="frow"><span><b>Strafen heute</b><i>fällig am nächsten Kegelabend${S.present.includes(id)&&S.paid.rent?", dazu "+euro(S.paid.rent)+" Bahnmiete":""}</i></span><span class="amt"><b>${euro(sum)}</b></span><span></span></div>`;
-  o+=`<div class="frow"><span><b>Offen aus früheren Abenden</b><i>${d?"vor dem Kegeln bezahlen"+(d.m?" · inkl. "+euro(d.m)+" Miete":"")+(d.s?" · inkl. "+euro(d.s)+" Aufschlag":""):"alles bezahlt"}</i></span><span class="amt"><b${d?' style="color:var(--red-ink)"':""}>${euro(d?d.o:0)}</b></span><span></span></div>`;
+  o+=`<div class="frow"><span><b>Zu zahlen vom letzten Abend</b><i>${d?"vor dem Kegeln bezahlen"+(d.m?" · inkl. "+euro(d.m)+" Miete":"")+(d.s?" · inkl. "+euro(d.s)+" Aufschlag":""):"alles bezahlt"}</i></span><span class="amt"><b${d?' style="color:var(--red-ink)"':""}>${euro(d?d.o:0)}</b></span><span></span></div>`;
   if(runden)o+=`<div class="frow"><span><b>Runden</b></span><span class="amt">${runden}×</span><span></span></div>`;
   if(pi>=0)o+=`<div class="frow"><span><b>Pumpen heute</b><i>Platz ${pr.filter(x=>x.n>pr[pi].n).length+1} im Pumpenkönig-Ranking</i></span><span class="amt">${pr[pi].n}</span><span></span></div>`;
   o+=mine.length?mine.slice().reverse().map(f=>`<div class="frow"><span>${esc(f.f)}<i>${f.t}${f.w?" · Werfer "+esc(f.w):""}</i></span><span class="amt">${f.c?euro(f.c):"Runde"}</span><span></span></div>`).join(""):`<p class="note">Heute noch keine Strafe. Weiter so!</p>`;
@@ -510,8 +510,10 @@ function renderFines(){
     return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}${x.r?`<i>${x.r}× Runde</i>`:""}</span><span class="amt">${euro(x.c)}</span><span></span></div>`}).join(""):`<p class="note">Noch keine Strafen heute.</p>`;
   const due=debts(),dk=Object.keys(due).sort((a,b)=>due[a].name.localeCompare(due[b].name,"de"));
   $("dueSum").textContent="offen "+euro(dk.reduce((s,k)=>s+due[k].o,0));
+  const last=S.history[S.history.length-1];
+  $("dueInfo").textContent=last?"Strafen und Bahnmiete vom letzten Abend ("+new Date(last.d+"T12:00").toLocaleDateString("de-DE")+"). Vor dem Kegeln bezahlen, zum Abhaken auf den Betrag tippen.":"Noch kein abgeschlossener Abend.";
   $("dueList").innerHTML=dk.length?dk.map(k=>{const x=due[k];
-    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}<i>${x.n} Abend${x.n===1?"":"e"}${x.m?" · inkl. "+euro(x.m)+" Miete":""}${x.s?" · inkl. "+euro(x.s)+" Aufschlag":""}</i></span><span></span><button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink);font-weight:600">${euro(x.o)}</button></div>`}).join(""):`<p class="note">Alles bezahlt.</p>`;
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}<i>${[x.n>1?x.n+" Abende":"",x.m?"inkl. "+euro(x.m)+" Miete":"",x.s?"inkl. "+euro(x.s)+" Aufschlag":""].filter(Boolean).join(" · ")}</i></span><span></span><button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink);font-weight:600">${euro(x.o)}</button></div>`}).join(""):`<p class="note">Alles bezahlt.</p>`;
   const groups=[];const seen={};
   for(let i=S.fines.length-1;i>=0;i--){const f=S.fines[i];if(seen[f.gid]){seen[f.gid].n.push(f.n);seen[f.gid].c+=f.c;continue}const g={gid:f.gid,f:f.f,t:f.t,n:[f.n],c:f.c,w:f.w,each:f.c};seen[f.gid]=g;groups.push(g)}
   $("fineLog").innerHTML=groups.length?groups.slice(0,40).map(g=>`<div class="frow"><span><b>${esc(g.f)}</b><i>${g.t} · ${g.w?"Werfer "+esc(g.w)+" · ":""}${esc(g.n.join(", "))}</i></span><span class="amt">${g.c?euro(g.c):"Runde"}</span>${ok?`<button class="chip" data-del="${esc(g.gid)}" aria-label="Eintrag löschen">×</button>`:"<span></span>"}</div>`).join(""):`<p class="note">Noch nichts eingetragen.</p>`;
@@ -585,7 +587,7 @@ function archive(st,rent){rent=rent||0;
 }
 function settle(key){const x=debts()[key];if(!x)return;
   ask(x.name+" hat bezahlt?",euro(x.o)+" werden als bezahlt markiert.","Bezahlt",()=>act(st=>{
-    for(const h of st.history)for(const k in h.items){const y=h.items[k];if(keyOf(k,y)===key){y.o=0;y.p=true}}}).then(()=>flashF(x.name+": "+euro(x.o)+" bezahlt")).catch(()=>{}))}
+    for(const h of st.history)for(const k in h.items){const y=h.items[k];if(keyOf(k,y)===key){y.o=0;y.p=true}}}).then(()=>{const m=$("dueMsg");m.textContent=x.name+": "+euro(x.o)+" bezahlt";clearTimeout(settle.t);settle.t=setTimeout(()=>m.textContent="",3500)}).catch(()=>{}))}
 function renderKasse(){
   const yr=new Date().getFullYear(),sel=+($("kYear").value||yr);
   const years=[...new Set([yr].concat(S.history.map(h=>+h.d.slice(0,4))))].sort((a,b)=>b-a);
@@ -598,10 +600,10 @@ function renderKasse(){
   const evs=S.history.filter(h=>+h.d.slice(0,4)===sel).length;
   $("kInfo").textContent=evs+" Abend"+(evs===1?"":"e")+" in "+sel+" · Strafen gesamt "+euro(keys.reduce((s,k)=>s+agg[k].c,0))+" · Miete gesamt "+euro(keys.reduce((s,k)=>s+agg[k].m,0))+" · offen "+euro(keys.reduce((s,k)=>s+agg[k].o,0));
   $("kList").innerHTML=keys.length?`<div class="frow head"><span>Name</span><span class="amt">Strafen ${sel}</span><span class="amt">offen</span></div>`+keys.map(k=>{const x=agg[k];
-    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}</span><span class="amt">${euro(x.c)}</span><span class="amt">${x.o?`<button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink)">${euro(x.o)}</button>`:"–"}</span></div>`}).join(""):`<p class="note">Noch keine abgeschlossenen Abende. Ein Abend kommt in die Kasse, wenn er unter „Anmeldung“ zurückgesetzt wird.</p>`;
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}</span><span class="amt">${euro(x.c)}</span><span class="amt"${x.o?' style="color:var(--red-ink)"':""}>${x.o?euro(x.o):"–"}</span></div>`}).join(""):`<p class="note">Noch keine abgeschlossenen Abende.</p>`;
 }
 $("kYear").onchange=renderKasse;
-$("kList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(b)settle(b.dataset.settle)});
+
 
 
 $("copyBtn").onclick=async()=>{
