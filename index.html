@@ -146,6 +146,10 @@ body.locked nav,body.locked section{display:none!important}
     <p id="myInfo" class="note"></p>
     <div class="room" id="myRoom" style="margin-top:12px"></div>
   </div>
+  <div class="card">
+    <h3 style="margin-bottom:10px">Deine Strafen</h3>
+    <div id="myFines"></div>
+  </div>
 </section>
 
 <section id="strafen">
@@ -159,6 +163,10 @@ body.locked nav,body.locked section{display:none!important}
     <p id="fineWho" style="margin:0"></p>
     <p class="note" id="fineMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
     <div id="fineCat"></div>
+  </div>
+  <div class="card">
+    <div class="between"><h3>Pumpenkönig</h3><span class="note" style="margin:0">live, heute</span></div>
+    <div id="pumpRank"></div>
   </div>
   <div class="card">
     <div class="between"><h3>Summen</h3><span class="tag" id="fineSum"></span></div>
@@ -331,7 +339,7 @@ function render(){
       return p?`<div class="seat"><b>${i+1}</b><span>${esc(p.name)}${p.guest?"<small>Gast</small>":""}${sd}</span></div>`:`<div class="seat free"><b>${i+1}</b><span>frei${sd}</span></div>`}).join("");
   }else{$("noPlan").style.display="block";$("drawnAt").textContent="";P.innerHTML=""}
   $("room").innerHTML=roomSVG(null);
-  renderMe();renderFines();renderKasse();
+  renderFines();renderKasse();renderMe();renderPumps();
 }
 function roomSVG(meId){
   const k=slots(),x0=270,x1=760,w=(x1-x0)/k,X=i=>x0+(i-0.5)*w,yW=150,yT=290;
@@ -361,6 +369,20 @@ function roomSVG(meId){
   return o+"</svg>";
 }
 function seatOf(id){if(!S.plan)return null;for(const k in S.plan)if(S.plan[k].id===id)return k;return null}
+function pumps(){const c={};for(const f of S.fines)if(f.f==="Pumpe"){c[f.p]=c[f.p]||{name:f.n,n:0,guest:!!f.g};c[f.p].n++}
+  return Object.keys(c).map(k=>Object.assign({id:k},c[k])).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,"de"))}
+function renderPumps(){const r=pumps();let rank=0,prev=-1;
+  $("pumpRank").innerHTML=r.length?r.map((x,i)=>{if(x.n!==prev){rank=i+1;prev=x.n}const top=rank===1;
+    return `<div class="frow"><span><b${top?' style="color:var(--red-ink)"':""}>${rank}. ${esc(x.name)}</b>${top?"<i>Pumpenkönig"+(r.filter(y=>y.n===x.n).length>1?" (geteilt)":"")+"</i>":""}</span><span class="amt">${x.n} Pumpe${x.n===1?"":"n"}</span><span></span></div>`}).join(""):`<p class="note">Heute noch keine Pumpe.</p>`}
+function renderMyFines(){const id=$("me").value;if(!id){$("myFines").innerHTML=`<p class="note">Oben deinen Namen wählen.</p>`;return}
+  const mine=S.fines.filter(f=>f.p===id),sum=mine.reduce((s,f)=>s+f.c,0),runden=mine.filter(f=>!f.c).length;
+  const d=debts()[id],pr=pumps(),pi=pr.findIndex(x=>x.id===id);
+  let o=`<div class="frow"><span><b>Strafen heute</b><i>fällig am nächsten Kegelabend</i></span><span class="amt"><b>${euro(sum)}</b></span><span></span></div>`;
+  o+=`<div class="frow"><span><b>Offen aus früheren Abenden</b><i>${d?"vor dem Kegeln bezahlen"+(d.s?" · inkl. "+euro(d.s)+" Aufschlag":""):"alles bezahlt"}</i></span><span class="amt"><b${d?' style="color:var(--red-ink)"':""}>${euro(d?d.o:0)}</b></span><span></span></div>`;
+  if(runden)o+=`<div class="frow"><span><b>Runden</b></span><span class="amt">${runden}×</span><span></span></div>`;
+  if(pi>=0)o+=`<div class="frow"><span><b>Pumpen heute</b><i>Platz ${pr.filter(x=>x.n>pr[pi].n).length+1} im Pumpenkönig-Ranking</i></span><span class="amt">${pr[pi].n}</span><span></span></div>`;
+  o+=mine.length?mine.slice().reverse().map(f=>`<div class="frow"><span>${esc(f.f)}<i>${f.t}${f.w?" · Werfer "+esc(f.w):""}</i></span><span class="amt">${f.c?euro(f.c):"Runde"}</span><span></span></div>`).join(""):`<p class="note">Heute noch keine Strafe. Weiter so!</p>`;
+  $("myFines").innerHTML=o}
 function renderMe(){
   const id=$("me").value,m=byId(id)||{name:""},s=id?seatOf(id):null;
   $("mySeat").textContent=s||"–";
@@ -368,6 +390,7 @@ function renderMe(){
   $("myInfo").textContent=s?"Seite "+where(s).side+", "+where(s).pos+". Platz von der Kegelbahn aus."+(ROLES[s]?" Deine Aufgabe heute: "+ROLES[s]+".":"")+" Viel Spaß, "+m.name+"!":(S.present.includes(id)?"Du bist angemeldet. Die Plätze werden gleich ausgelost.":"Du bist heute noch nicht angemeldet.");
   $("push").style.display=s?"flex":"none";
   $("pushTx").textContent=s?"Plätze ausgelost: Dein Platz heute ist "+s+" ("+where(s).side+")."+(ROLES[s]?" Du bist heute "+(s==1?"für die Strafen zuständig.":"Telefonmann."):""):"";
+  renderMyFines();
 }
 
 /* ---------- Dialog ---------- */
