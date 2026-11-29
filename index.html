@@ -28,6 +28,9 @@ h1,h2,h3{font-family:"Zilla Slab",Georgia,serif;font-weight:700;line-height:1.05
 header{background:var(--wood);color:#f3ecdc;padding:20px 16px 0;border-bottom:4px solid var(--hop)}
 header .in{max-width:760px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px}
+.whoami{display:inline-flex;align-items:center;gap:8px;margin-top:10px;color:#d9cdb3;font-size:15px}
+.whoami select{flex:none;min-height:40px;padding:6px 10px;font-size:16px;font-weight:600;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px}
+.whoami select option{color:#141a2b;background:#fff}.whoami select.unset{border-color:var(--hop);box-shadow:0 0 0 2px var(--hop)}
 .brand h1{font-size:clamp(30px,7vw,42px);letter-spacing:.01em}.brand p{margin:2px 0 0;color:#d9cdb3;font-size:15px}.brand img{width:clamp(92px,24vw,132px);height:auto;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 nav{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
 nav a{flex:none;color:#d9cdb3;text-decoration:none;padding:12px 14px;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
@@ -87,7 +90,8 @@ body.locked nav,body.locked section{display:none!important}
 <header><div class="in">
   <div class="brand">
     <img src="logo.png" alt="Wappen des KC Sponti">
-    <div><h1>KC Sponti</h1><p>Check-in · Sitzplätze · Strafen</p></div>
+    <div><h1>KC Sponti</h1><p>Check-in · Sitzplätze · Strafen</p>
+      <label class="whoami">Ich bin <select id="me" aria-label="Ich bin"></select></label></div>
   </div>
   <nav aria-label="Ansichten">
     <a href="#terminal" data-v="terminal">Anmeldung</a>
@@ -139,8 +143,6 @@ body.locked nav,body.locked section{display:none!important}
     <div><b>KC Sponti</b><br><span id="pushTx" style="color:var(--soft)"></span></div>
   </div>
   <div class="card" style="text-align:center">
-    <label for="me" class="note" style="display:block;margin:0 0 8px">Ich bin:</label>
-    <select id="me" style="width:100%"></select>
     <p class="note" style="margin-top:18px">Dein Platz heute</p>
     <div class="big" id="mySeat">–</div>
     <p id="myInfo" class="note"></p>
@@ -159,7 +161,7 @@ body.locked nav,body.locked section{display:none!important}
     <div id="dueList"></div>
   </div>
   <div class="card">
-    <div class="between"><h3>Strafen heute</h3><label class="note" style="margin:0">Ich bin <select id="me2" style="min-height:36px;padding:4px 8px;font-size:15px"></select></label></div>
+    <h3>Strafen heute</h3>
     <p id="fineWho" style="margin:0"></p>
     <p class="note" id="fineMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
     <div id="fineCat"></div>
@@ -326,8 +328,9 @@ function where(s){s=+s;const k=slots();if(s===2*k-1)return{side:"Wand",pos:k};re
 function render(){
   MEMBERS=S.members;
   const me=$("me"),cur=me.value||ls.get("kc-me");
-  me.innerHTML=MEMBERS.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
-  if(cur&&byId(cur))me.value=cur;
+  const known=cur&&byId(cur);
+  me.innerHTML=(known?"":`<option value="">Name wählen</option>`)+MEMBERS.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+  me.value=known?cur:"";me.classList.toggle("unset",!known);
   $("count").textContent=total()+" angemeldet";
   $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${esc(m.id)}" aria-pressed="${on}">${esc(m.name)}</button>`}).join("")+
     S.guests.map(g=>`<button class="chip g" data-g="${esc(g.id)}" aria-label="Gast ${esc(g.name)} entfernen">${esc(g.name)} (Gast) ×</button>`).join("");
@@ -473,7 +476,6 @@ function totals(fines){const t={};for(const f of fines){const k=f.p;t[k]=t[k]||{
 let fineSel=null;
 function renderFines(){
   const ok=canFine(),p=p1();
-  $("me2").innerHTML=$("me").innerHTML;$("me2").value=$("me").value;
   $("fineWho").textContent=p?(p.guest?"Platz 1 hat ein Gast. Neu auslosen, damit ein Mitglied die Strafen schreibt.":(ok?"Du hast Platz 1 und schreibst heute die Strafen auf.":"Strafen schreibt heute "+p.name+" (Platz 1).")):"Strafen kann eintragen, wer nach dem Auslosen Platz 1 hat.";
   $("fineCat").style.display=ok?"block":"none";
   $("fineCat").innerHTML=FINES.map((grp,gi)=>`<h3 style="font-size:19px;margin:14px 0 8px">${grp.g}</h3><div class="row">${grp.items.map((it,ii)=>`<button class="chip" data-f="${gi}-${ii}">${esc(it[0])}${it[2]?" (AAW)":""} <span style="color:var(--soft)">${it[1]?euro(it[1]):"Runde"}</span></button>`).join("")}</div>`).join("");
@@ -534,7 +536,7 @@ function flashF(t){const m=$("fineMsg");m.textContent=t;clearTimeout(flashF.t);f
 $("fineLog").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!canFine())return;const gid=b.dataset.del;
   ask("Eintrag löschen?","Die Strafe wird für alle betroffenen Personen entfernt.","Löschen",()=>act(st=>{st.fines=st.fines.filter(f=>f.gid!==gid)}).catch(()=>{}))});
 $("dueList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(b)settle(b.dataset.settle)});
-$("me2").onchange=()=>{$("me").value=$("me2").value;ls.set("kc-me",$("me2").value);render()};
+
 
 /* ---------- Kasse ---------- */
 const keyOf=(k,x)=>x.g?"g:"+x.n:k;
