@@ -432,6 +432,9 @@ const FINES=[
  {g:"50 ct",items:[["Durchläufer",50,1],["Kranz",50,1],["Falsch/nicht eintragen auf Tafel",50],["Zwei Kegler auf Bahn (beide)",50,0,2],["KZT (Kugel zum Tisch)",50],["Kegler gestört",50],["Klingel",50],["Kugel fallen lassen",50],["Lustwurf",50],["Vorzeitiges Verlassen",50],["Werfen bei Rot",50],["Auf Kugel warten",50],["Ohne Pudelmütze gekegelt",50]]},
  {g:"Weitere",items:[["Falscher Trinkspruch",100],["Falsches KZT",200],["Fehlerhaftes Einholen Kugel",100],["Kugel auf Grünfläche",500],["Kugel rollt zurück",200],["Kugel wird eingeholt",500],["Unpünktlich (pro Spiel)",100],["Vorwarnen vor Strafe",200],["Fehlen unentschuldigt (zusätzlich)",1000],["Kegelkönig verloren (+ Neu)",1500],["Pudelmütze verloren (+ Neu)",1500],["Verlorenes Spiel",0],["Kegelkönig vergessen",0]]}
 ];
+/* höchstens eine Person / nur Abwesende */
+const ONE=new Set(["Pumpe","Lustwurf","Werfen bei Rot","Kugel fallen lassen","Ohne Pudelmütze gekegelt","KZT (Kugel zum Tisch)","Falsches KZT","Fehlerhaftes Einholen Kugel","Kugel auf Grünfläche","Kugel rollt zurück","Kugel wird eingeholt","Falsch/nicht eintragen auf Tafel","Falscher Trinkspruch","Vorwarnen vor Strafe","Kegelkönig vergessen","Kegelkönig verloren (+ Neu)","Pudelmütze verloren (+ Neu)"]);
+const ABSENT=new Set(["Fehlen unentschuldigt (zusätzlich)"]);
 const euro=c=>(c/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const myId=()=>$("me").value||ls.get("kc-me")||"";
@@ -464,22 +467,25 @@ function renderFines(){
   $("fineLog").innerHTML=groups.length?groups.slice(0,40).map(g=>`<div class="frow"><span><b>${esc(g.f)}</b><i>${g.t} · ${g.w?"Werfer "+esc(g.w)+" · ":""}${esc(g.n.join(", "))}</i></span><span class="amt">${g.c?euro(g.c):"Runde"}</span>${ok?`<button class="chip" data-del="${esc(g.gid)}" aria-label="Eintrag löschen">×</button>`:"<span></span>"}</div>`).join(""):`<p class="note">Noch nichts eingetragen.</p>`;
 }
 function openFine(gi,ii){
-  const it=FINES[gi].items[ii];fineSel={label:it[0]+(it[2]?" (AAW)":""),c:it[1],aaw:!!it[2],need:it[3]||0,pick:new Set(),n:1,all:false};
+  const it=FINES[gi].items[ii];fineSel={label:it[0]+(it[2]?" (AAW)":""),c:it[1],aaw:!!it[2],need:it[3]||0,one:ONE.has(it[0]),absent:ABSENT.has(it[0]),pick:new Set(),n:1,all:false};
   $("fT").textContent=fineSel.label;$("fP").textContent=(it[1]?euro(it[1]):"Runde")+(fineSel.aaw?" für alle außer dem Werfer":" pro Person");
   $("fQ").textContent="Wer?";$("fErr").textContent="";$("fN").textContent="1";
   $("fineQty").style.display=fineSel.aaw||!it[1]?"none":"flex";
-  $("fineAll").style.display=fineSel.aaw?"none":"inline-flex";$("fineAll").textContent="Abwesende Mitglieder zeigen";
+  $("fineAll").style.display=fineSel.aaw||fineSel.absent?"none":"inline-flex";$("fineAll").textContent="Abwesende Mitglieder zeigen";
   if(fineSel.aaw)$("fQ").textContent="Wer hat geworfen?";
+  if(fineSel.one)$("fQ").textContent="Wer? (eine Person)";
+  if(fineSel.absent)$("fQ").textContent="Wer fehlt unentschuldigt?";
   if(fineSel.need)$("fQ").textContent="Welche Kegler waren auf der Bahn? (mindestens "+fineSel.need+")";
   renderPick();$("fineOv").classList.add("on");
 }
 function renderPick(){
-  $("finePick").innerHTML=people(fineSel.all).map(p=>`<button type="button" class="chip${fineSel.pick.has(p.id)?" in":p.guest?" g":""}" data-pk="${esc(p.id)}"${p.absent?' style="opacity:.75"':""}>${esc(p.name)}</button>`).join("")||`<p class="note">Noch niemand angemeldet.</p>`;
+  const list=fineSel.absent?MEMBERS.filter(m=>!S.present.includes(m.id)).map(m=>({id:m.id,name:m.name})):people(fineSel.all);
+  $("finePick").innerHTML=list.map(p=>`<button type="button" class="chip${fineSel.pick.has(p.id)?" in":p.guest?" g":""}" data-pk="${esc(p.id)}"${p.absent?' style="opacity:.75"':""}>${esc(p.name)}</button>`).join("")||`<p class="note">${fineSel.absent?"Alle Mitglieder sind da.":"Noch niemand angemeldet."}</p>`;
 }
 $("fineCat").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;const [gi,ii]=b.dataset.f.split("-").map(Number);openFine(gi,ii)});
 $("finePick").addEventListener("click",e=>{const b=e.target.closest("[data-pk]");if(!b)return;const id=b.dataset.pk;
   $("fErr").textContent="";
-  if(fineSel.aaw){fineSel.pick=new Set([id])}
+  if(fineSel.aaw||fineSel.one){fineSel.pick=new Set([id])}
   else if(fineSel.pick.has(id))fineSel.pick.delete(id);
   else fineSel.pick.add(id);
   renderPick()});
