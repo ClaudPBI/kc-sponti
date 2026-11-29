@@ -230,7 +230,7 @@ function slots(){const hi=S.plan?Math.max(0,...Object.keys(S.plan).map(Number)):
 function where(s){s=+s;const k=slots();if(s===2*k-1)return{side:"Wand",pos:k};return{side:s%2?"Tür":"Wand",pos:Math.ceil(s/2)}}
 function render(){
   $("count").textContent=total()+" angemeldet";
-  $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${m.id}" aria-pressed="${on}">${on?"✓ ":""}${esc(m.name)}</button>`}).join("")+
+  $("sim").innerHTML=MEMBERS.map(m=>{const on=S.present.includes(m.id);return `<button class="chip${on?" in":""}" data-${on?"p":"m"}="${m.id}" aria-pressed="${on}">${esc(m.name)}</button>`}).join("")+
     S.guests.map(g=>`<button class="chip g" data-g="${esc(g.id)}" aria-label="Gast ${esc(g.name)} entfernen">${esc(g.name)} (Gast) ×</button>`).join("");
   $("drawBtn").textContent=S.plan?"Neu auslosen":"Plätze auslosen";
   const P=$("board");
