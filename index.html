@@ -75,18 +75,25 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 .room .num.me{fill:var(--card)}.room .nm{font:500 13px Barlow,sans-serif;fill:var(--ink)}.room .nm.g{fill:var(--guest)}
 .seat i{display:block;font-style:normal;font-size:13px;color:var(--soft)}
 body.locked nav,body.locked section{display:none!important}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}.frow i{display:block;font-style:normal;font-size:13px;color:var(--soft)}
+.frow .amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.frow.head{font-size:13px;color:var(--soft);padding-top:0}
+.frow .chip{min-height:36px;padding:4px 12px;font-size:14px}
+#kList .frow{grid-template-columns:minmax(0,1fr) auto 96px}
 </style>
 </head>
 <body>
 <header><div class="in">
   <div class="brand">
     <img src="logo.png" alt="Wappen des KC Sponti">
-    <div><h1>KC Sponti</h1><p>Check-in · Gäste · Sitzplätze auslosen</p></div>
+    <div><h1>KC Sponti</h1><p>Check-in · Sitzplätze · Strafen</p></div>
   </div>
   <nav aria-label="Ansichten">
     <a href="#terminal" data-v="terminal">Anmeldung</a>
     <a href="#sitzplan" data-v="sitzplan">Sitzplan</a>
-    <a href="#mitglied" data-v="mitglied">Mitglieder-Ansicht</a>
+    <a href="#mitglied" data-v="mitglied">Mein Platz</a>
+    <a href="#strafen" data-v="strafen">Strafen</a>
+    <a href="#kasse" data-v="kasse">Kasse</a>
   </nav>
 </div></header>
 
@@ -111,7 +118,7 @@ body.locked nav,body.locked section{display:none!important}
 
   <button class="btn main" id="drawBtn">Plätze auslosen</button>
   <p class="err" id="drawErr"></p>
-  <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend zurücksetzen</button><button class="btn" id="memBtn">Mitgliederliste bearbeiten</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="resetBtn">Abend abschließen</button><button class="btn" id="memBtn">Mitgliederliste bearbeiten</button></div>
 </section>
 
 <section id="sitzplan">
@@ -140,6 +147,33 @@ body.locked nav,body.locked section{display:none!important}
   </div>
 </section>
 
+<section id="strafen">
+  <div class="card">
+    <div class="between"><h3>Strafen heute</h3><label class="note" style="margin:0">Ich bin <select id="me2" style="min-height:36px;padding:4px 8px;font-size:15px"></select></label></div>
+    <p id="fineWho" style="margin:0"></p>
+    <p class="note" id="fineMsg" aria-live="polite" style="color:var(--ok);font-weight:600"></p>
+    <div id="fineCat"></div>
+  </div>
+  <div class="card">
+    <div class="between"><h3>Summen</h3><span class="tag" id="fineSum"></span></div>
+    <div id="fineTot"></div>
+    <p class="note">Wer am Abend nicht bezahlt, bekommt beim Abschluss des Abends 50 % Aufschlag.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px">Verlauf</h3>
+    <div id="fineLog"></div>
+  </div>
+</section>
+
+<section id="kasse">
+  <div class="card">
+    <div class="between"><h3>Kasse</h3><select id="kYear" style="flex:none;min-height:36px;padding:4px 8px;font-size:15px"></select></div>
+    <p class="note" id="kInfo" style="margin:0 0 12px"></p>
+    <div id="kList"></div>
+    <p class="note">Zum Begleichen auf den offenen Betrag tippen.</p>
+  </div>
+</section>
+
 </div>
 
 <div class="ov" id="codeOv" role="dialog" aria-modal="true" aria-labelledby="codeT">
@@ -162,6 +196,19 @@ body.locked nav,body.locked section{display:none!important}
   </form>
 </div>
 
+<div class="ov" id="fineOv" role="dialog" aria-modal="true" aria-labelledby="fT">
+  <form class="dlg" id="fineForm" style="max-height:90vh;overflow:auto">
+    <h3 id="fT"></h3>
+    <p id="fP" style="margin:4px 0 12px"></p>
+    <p id="fQ" style="margin:0 0 8px;font-weight:600;color:var(--ink)"></p>
+    <div class="row" id="finePick"></div>
+    <button type="button" class="btn" id="fineAll" style="margin-top:10px;font-size:14px;min-height:40px"></button>
+    <div class="row" id="fineQty" style="margin-top:12px"><span style="color:var(--ink)">Anzahl</span><button type="button" class="btn" id="fMinus" aria-label="weniger">−</button><b id="fN" style="min-width:24px;text-align:center">1</b><button type="button" class="btn" id="fPlus" aria-label="mehr">+</button></div>
+    <p class="err" id="fErr"></p>
+    <div class="row"><button class="btn" type="button" id="fNo">Abbrechen</button><button class="btn" type="submit" style="background:var(--red);border-color:var(--red);color:#fff">Eintragen</button></div>
+  </form>
+</div>
+
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <div class="dlg">
     <h3 id="dlgT"></h3>
@@ -181,12 +228,15 @@ const CFG=(window.KC_CONFIG&&window.KC_CONFIG.firebase&&window.KC_CONFIG.firebas
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-const empty=()=>({members:[],present:[],guests:[],plan:null,drawnAt:null,redraws:0,updated:0});
+const empty=()=>({members:[],present:[],guests:[],plan:null,drawnAt:null,redraws:0,fines:[],paid:{},history:[],updated:0});
 function norm(d){const s=Object.assign(empty(),d||{});
   s.members=Array.isArray(s.members)?s.members.filter(m=>m&&m.id&&m.name):[];
   s.present=Array.isArray(s.present)?s.present.filter(id=>s.members.some(m=>m.id===id)):[];
   s.guests=Array.isArray(s.guests)?s.guests.filter(g=>g&&g.id&&g.name):[];
   if(!s.plan||typeof s.plan!=="object"||!Object.keys(s.plan).length)s.plan=null;
+  s.fines=Array.isArray(s.fines)?s.fines.filter(f=>f&&f.p&&f.gid):[];
+  s.paid=s.paid&&typeof s.paid==="object"&&!Array.isArray(s.paid)?s.paid:{};
+  s.history=Array.isArray(s.history)?s.history.filter(x=>x&&x.d&&x.items):[];
   return s}
 const byId=id=>MEMBERS.find(m=>m.id===id);
 const time=()=>new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
@@ -207,7 +257,7 @@ async function act(fn){
       const snap=await tx.get(remote.ref);
       if(!snap.exists())throw new Error("nocode");
       const st=norm(snap.data());const r=fn(st);st.updated=Date.now();
-      tx.set(remote.ref,{members:st.members,present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,updated:st.updated});
+      tx.set(remote.ref,{members:st.members,present:st.present,guests:st.guests,plan:st.plan,drawnAt:st.drawnAt,redraws:st.redraws,fines:st.fines,paid:st.paid,history:st.history,updated:st.updated});
       done=st;return r;
     });
     pending--;if(done&&(!server||done.updated>=server.updated))server=done;
@@ -267,7 +317,7 @@ function render(){
       return p?`<div class="seat"><b>${i+1}</b><span>${esc(p.name)}${p.guest?"<small>Gast</small>":""}${sd}</span></div>`:`<div class="seat free"><b>${i+1}</b><span>frei${sd}</span></div>`}).join("");
   }else{$("noPlan").style.display="block";$("drawnAt").textContent="";P.innerHTML=""}
   $("room").innerHTML=roomSVG(null);
-  renderMe();
+  renderMe();renderFines();renderKasse();
 }
 function roomSVG(meId){
   const k=slots(),x0=270,x1=760,w=(x1-x0)/k,X=i=>x0+(i-0.5)*w,yW=150,yT=290;
@@ -321,8 +371,8 @@ $("drawBtn").onclick=()=>{
   if(S.plan)ask("Wirklich neu auslosen?","Für heute gibt es schon einen Sitzplan. Der alte Plan wird ersetzt.","Neu auslosen",go);
   else go();
 };
-$("resetBtn").onclick=()=>ask("Abend zurücksetzen?","Alle Anmeldungen, Gäste und der Sitzplan werden gelöscht – auf allen Handys.","Zurücksetzen",
-  ()=>act(st=>{const mem=st.members;Object.assign(st,empty());st.members=mem}).then(()=>flash("")).catch(()=>{}));
+$("resetBtn").onclick=()=>ask("Abend abschließen?","Die Strafen des Abends kommen in die Kasse. Wer nicht bezahlt hat, bekommt 50 % Aufschlag. Danach werden Anmeldungen, Gäste, Sitzplan und Strafen auf allen Handys zurückgesetzt.","Abschließen",
+  ()=>act(st=>{archive(st);const mem=st.members,hist=st.history;Object.assign(st,empty());st.members=mem;st.history=hist}).then(()=>flash("Abend abgeschlossen")).catch(()=>{}));
 
 const lastTap={};
 $("sim").addEventListener("click",e=>{
@@ -361,7 +411,107 @@ $("memForm").onsubmit=e=>{e.preventDefault();
   act(st=>{const old=st.members;st.members=names.map(n=>old.find(m=>m.name===n)||{id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n});
     st.present=st.present.filter(id=>st.members.some(m=>m.id===id));return st.members.length})
     .then(n=>flash(n+" Mitglieder gespeichert")).catch(()=>{})};
-$("me").onchange=()=>{ls.set("kc-me",$("me").value);renderMe()};
+$("me").onchange=()=>{ls.set("kc-me",$("me").value);render()};
+/* ---------- Strafen ---------- */
+const FINES=[
+ {g:"20 ct",items:[["Pumpe",20],["9",20,1],["Schnapszahl im Spiel",20,1],["GAT (Gähnen am Tisch)",20]]},
+ {g:"50 ct",items:[["Durchläufer",50,1],["Kranz",50,1],["Falsch/nicht eintragen auf Tafel",50],["Zwei Kegler auf Bahn (beide)",50],["KZT (Kugel zum Tisch)",50],["Kegler gestört",50],["Klingel",50],["Kugel fallen lassen",50],["Lustwurf",50],["Vorzeitiges Verlassen",50],["Werfen bei Rot",50],["Auf Kugel warten",50],["Ohne Pudelmütze gekegelt",50]]},
+ {g:"Weitere",items:[["Falscher Trinkspruch",100],["Falsches KZT",200],["Fehlerhaftes Einholen Kugel",100],["Kugel auf Grünfläche",500],["Kugel rollt zurück",200],["Kugel wird eingeholt",500],["Unpünktlich (pro Spiel)",100],["Vorwarnen vor Strafe",200],["Fehlen unentschuldigt (zusätzlich)",1000],["Kegelkönig verloren (+ Neu)",1500],["Pudelmütze verloren (+ Neu)",1500],["Verlorenes Spiel",0],["Kegelkönig vergessen",0]]}
+];
+const euro=c=>(c/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const myId=()=>$("me").value||ls.get("kc-me")||"";
+const p1=()=>S.plan&&S.plan[1];
+const canFine=()=>{const p=p1();return !!(p&&!p.guest&&p.id===myId())};
+function people(all){
+  const pres=S.present.map(id=>byId(id)).filter(Boolean).map(m=>({id:m.id,name:m.name}));
+  const gs=S.guests.map(g=>({id:g.id,name:g.name,guest:true}));
+  const abs=all?MEMBERS.filter(m=>!S.present.includes(m.id)).map(m=>({id:m.id,name:m.name,absent:true})):[];
+  return pres.concat(gs,abs);
+}
+function totals(fines){const t={};for(const f of fines){const k=f.p;t[k]=t[k]||{name:f.n,c:0,r:0,guest:!!f.g};t[k].c+=f.c;if(!f.c)t[k].r++}return t}
+let fineSel=null;
+function renderFines(){
+  const ok=canFine(),p=p1();
+  $("me2").innerHTML=$("me").innerHTML;$("me2").value=$("me").value;
+  $("fineWho").textContent=p?(p.guest?"Platz 1 hat ein Gast. Neu auslosen, damit ein Mitglied die Strafen schreibt.":(ok?"Du hast Platz 1 und schreibst heute die Strafen auf.":"Strafen schreibt heute "+p.name+" (Platz 1).")):"Strafen kann eintragen, wer nach dem Auslosen Platz 1 hat.";
+  $("fineCat").style.display=ok?"block":"none";
+  $("fineCat").innerHTML=FINES.map((grp,gi)=>`<h3 style="font-size:19px;margin:14px 0 8px">${grp.g}</h3><div class="row">${grp.items.map((it,ii)=>`<button class="chip" data-f="${gi}-${ii}">${esc(it[0])}${it[2]?" (AAW)":""} <span style="color:var(--soft)">${it[1]?euro(it[1]):"Runde"}</span></button>`).join("")}</div>`).join("");
+  const t=totals(S.fines),keys=Object.keys(t).sort((a,b)=>t[b].c-t[a].c);
+  $("fineSum").textContent="Heute gesamt: "+euro(keys.reduce((s,k)=>s+t[k].c,0));
+  $("fineTot").innerHTML=keys.length?keys.map(k=>{const x=t[k],pd=!!S.paid[k];
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}${x.r?`<i>${x.r}× Runde</i>`:""}</span><span class="amt">${euro(x.c)}</span>${x.c?(ok?`<button class="chip${pd?" in":""}" data-pay="${esc(k)}">${pd?"bezahlt":"offen"}</button>`:`<span class="tag" style="${pd?"":"background:var(--guest-bg);color:var(--guest)"}">${pd?"bezahlt":"offen"}</span>`):"<span></span>"}</div>`}).join(""):`<p class="note">Noch keine Strafen heute.</p>`;
+  const groups=[];const seen={};
+  for(let i=S.fines.length-1;i>=0;i--){const f=S.fines[i];if(seen[f.gid]){seen[f.gid].n.push(f.n);seen[f.gid].c+=f.c;continue}const g={gid:f.gid,f:f.f,t:f.t,n:[f.n],c:f.c,w:f.w,each:f.c};seen[f.gid]=g;groups.push(g)}
+  $("fineLog").innerHTML=groups.length?groups.slice(0,40).map(g=>`<div class="frow"><span><b>${esc(g.f)}</b><i>${g.t} · ${g.w?"Werfer "+esc(g.w)+" · ":""}${esc(g.n.join(", "))}</i></span><span class="amt">${g.c?euro(g.c):"Runde"}</span>${ok?`<button class="chip" data-del="${esc(g.gid)}" aria-label="Eintrag löschen">×</button>`:"<span></span>"}</div>`).join(""):`<p class="note">Noch nichts eingetragen.</p>`;
+}
+function openFine(gi,ii){
+  const it=FINES[gi].items[ii];fineSel={label:it[0]+(it[2]?" (AAW)":""),c:it[1],aaw:!!it[2],pick:new Set(),n:1,all:false};
+  $("fT").textContent=fineSel.label;$("fP").textContent=(it[1]?euro(it[1]):"Runde")+(fineSel.aaw?" für alle außer dem Werfer":" pro Person");
+  $("fQ").textContent="Wer?";$("fErr").textContent="";$("fN").textContent="1";
+  $("fineQty").style.display=fineSel.aaw||!it[1]?"none":"flex";
+  $("fineAll").style.display=fineSel.aaw?"none":"inline-flex";$("fineAll").textContent="Abwesende Mitglieder zeigen";
+  if(fineSel.aaw)$("fQ").textContent="Wer hat geworfen?";
+  renderPick();$("fineOv").classList.add("on");
+}
+function renderPick(){
+  $("finePick").innerHTML=people(fineSel.all).map(p=>`<button type="button" class="chip${fineSel.pick.has(p.id)?" in":p.guest?" g":""}" data-pk="${esc(p.id)}"${p.absent?' style="opacity:.75"':""}>${esc(p.name)}</button>`).join("")||`<p class="note">Noch niemand angemeldet.</p>`;
+}
+$("fineCat").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;const [gi,ii]=b.dataset.f.split("-").map(Number);openFine(gi,ii)});
+$("finePick").addEventListener("click",e=>{const b=e.target.closest("[data-pk]");if(!b)return;const id=b.dataset.pk;
+  if(fineSel.aaw){fineSel.pick=new Set([id])}else{fineSel.pick.has(id)?fineSel.pick.delete(id):fineSel.pick.add(id)}
+  $("fErr").textContent="";renderPick()});
+$("fineAll").onclick=()=>{fineSel.all=!fineSel.all;$("fineAll").textContent=fineSel.all?"Nur Anwesende zeigen":"Abwesende Mitglieder zeigen";renderPick()};
+$("fMinus").onclick=()=>{fineSel.n=Math.max(1,fineSel.n-1);$("fN").textContent=fineSel.n};
+$("fPlus").onclick=()=>{fineSel.n=Math.min(20,fineSel.n+1);$("fN").textContent=fineSel.n};
+$("fNo").onclick=()=>$("fineOv").classList.remove("on");
+$("fineForm").onsubmit=e=>{e.preventDefault();
+  if(!fineSel.pick.size){$("fErr").textContent=fineSel.aaw?"Wähle den Werfer.":"Wähle mindestens eine Person.";return}
+  if(!canFine()){$("fErr").textContent="Nur Platz 1 kann Strafen eintragen.";return}
+  const sel=fineSel,all=people(true),nameOf=id=>(all.find(p=>p.id===id)||{}).name||"?",gid=uid(),t=time(),by=(byId(myId())||{}).name||"";
+  let targets,w="";
+  if(sel.aaw){const thrower=[...sel.pick][0];w=nameOf(thrower);targets=people(false).filter(p=>p.id!==thrower)}
+  else targets=[...sel.pick].map(id=>all.find(p=>p.id===id)).filter(Boolean);
+  if(!targets.length){$("fErr").textContent="Außer dem Werfer ist niemand angemeldet.";return}
+  $("fineOv").classList.remove("on");
+  const entries=targets.map(p=>({id:uid(),gid,p:p.id,n:p.name,g:!!p.guest,f:sel.label,c:sel.c*sel.n,t,w,by}));
+  act(st=>{st.fines=st.fines.concat(entries);return entries.length})
+    .then(n=>flashF(sel.label+": "+(sel.c?euro(sel.c*sel.n)+" × "+n:"Runde")+" eingetragen")).catch(()=>{});
+};
+function flashF(t){const m=$("fineMsg");m.textContent=t;clearTimeout(flashF.t);flashF.t=setTimeout(()=>m.textContent="",3500)}
+$("fineLog").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!canFine())return;const gid=b.dataset.del;
+  ask("Eintrag löschen?","Die Strafe wird für alle betroffenen Personen entfernt.","Löschen",()=>act(st=>{st.fines=st.fines.filter(f=>f.gid!==gid)}).catch(()=>{}))});
+$("fineTot").addEventListener("click",e=>{const b=e.target.closest("[data-pay]");if(!b||!canFine())return;const k=b.dataset.pay;
+  act(st=>{if(st.paid[k])delete st.paid[k];else st.paid[k]=true}).catch(()=>{})});
+$("me2").onchange=()=>{$("me").value=$("me2").value;ls.set("kc-me",$("me2").value);render()};
+
+/* ---------- Kasse ---------- */
+function archive(st){
+  if(!st.fines.length)return;
+  const t=totals(st.fines),items={};
+  for(const k in t){const pd=!!st.paid[k];items[k]={n:t[k].name,c:t[k].c,r:t[k].r,g:t[k].guest,p:pd,o:pd?0:Math.round(t[k].c*1.5)}}
+  st.history.push({id:uid(),d:new Date().toISOString().slice(0,10),items});
+}
+function renderKasse(){
+  const yr=new Date().getFullYear(),sel=+($("kYear").value||yr);
+  const years=[...new Set([yr].concat(S.history.map(h=>+h.d.slice(0,4))))].sort((a,b)=>b-a);
+  $("kYear").innerHTML=years.map(y=>`<option${y===sel?" selected":""}>${y}</option>`).join("");
+  const agg={};
+  for(const h of S.history){for(const k in h.items){const x=h.items[k],key=x.g?"g:"+x.n:k;
+    agg[key]=agg[key]||{name:x.n,guest:x.g,c:0,o:0,ev:0};
+    if(+h.d.slice(0,4)===sel){agg[key].c+=x.c;agg[key].ev++}agg[key].o+=x.o||0}}
+  const keys=Object.keys(agg).filter(k=>agg[k].c||agg[k].o).sort((a,b)=>agg[b].o-agg[a].o||agg[b].c-agg[a].c);
+  const evs=S.history.filter(h=>+h.d.slice(0,4)===sel).length;
+  $("kInfo").textContent=evs+" Abend"+(evs===1?"":"e")+" in "+sel+" · Strafen gesamt "+euro(keys.reduce((s,k)=>s+agg[k].c,0))+" · offen "+euro(keys.reduce((s,k)=>s+agg[k].o,0));
+  $("kList").innerHTML=keys.length?`<div class="frow head"><span>Name</span><span class="amt">Strafen ${sel}</span><span class="amt">offen</span></div>`+keys.map(k=>{const x=agg[k];
+    return `<div class="frow"><span><b>${esc(x.name)}</b>${x.guest?" <small style='color:var(--guest)'>Gast</small>":""}</span><span class="amt">${euro(x.c)}</span><span class="amt">${x.o?`<button class="chip" data-settle="${esc(k)}" style="color:var(--red-ink)">${euro(x.o)}</button>`:"–"}</span></div>`}).join(""):`<p class="note">Noch keine abgeschlossenen Abende. Ein Abend kommt in die Kasse, wenn er unter „Anmeldung“ zurückgesetzt wird.</p>`;
+}
+$("kYear").onchange=renderKasse;
+$("kList").addEventListener("click",e=>{const b=e.target.closest("[data-settle]");if(!b)return;const key=b.dataset.settle;
+  const name=key.startsWith("g:")?key.slice(2):(byId(key)||{}).name||"?";
+  ask(name+": offenen Betrag bezahlt?","Alle offenen Beträge von "+name+" werden als bezahlt markiert.","Bezahlt",()=>act(st=>{
+    for(const h of st.history)for(const k in h.items){const x=h.items[k];if((x.g?"g:"+x.n:k)===key){x.o=0;x.p=true}}}).catch(()=>{}))});
+
 
 $("copyBtn").onclick=async()=>{
   if(!S.plan){$("copyNote").textContent="Erst auslosen, dann teilen.";return}
@@ -373,7 +523,7 @@ $("copyBtn").onclick=async()=>{
   catch(e){$("copyNote").textContent="Teilen und Kopieren sind hier gesperrt."}
 };
 
-function route(){const v=(location.hash||"#terminal").slice(1);const ok=["terminal","sitzplan","mitglied"].includes(v)?v:"terminal";
+function route(){const v=(location.hash||"#terminal").slice(1);const ok=["terminal","sitzplan","mitglied","strafen","kasse"].includes(v)?v:"terminal";
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===ok));}
 addEventListener("hashchange",route);route();
